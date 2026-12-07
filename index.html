@@ -1,0 +1,1857 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Математичний батл LIVE • 7 клас (Множення одночлена на многочлен)</title>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Google Fonts: Nunito & Rubik -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800;900&family=Rubik:wght@600;700;800;900&display=swap" rel="stylesheet">
+
+    <!-- Firebase Compat SDK (Realtime Database) -->
+    <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Nunito', 'sans-serif'],
+                        display: ['Rubik', 'sans-serif'],
+                    },
+                    animation: {
+                        'pop-in': 'popIn 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards',
+                        'shake': 'shake 0.4s ease-in-out',
+                        'pull-left': 'pullLeft 0.45s ease-in-out',
+                        'pull-right': 'pullRight 0.45s ease-in-out',
+                    },
+                    keyframes: {
+                        popIn: {
+                            '0%': { opacity: '0', transform: 'scale(0.9) translateY(8px)' },
+                            '100%': { opacity: '1', transform: 'scale(1) translateY(0)' },
+                        },
+                        shake: {
+                            '0%, 100%': { transform: 'translateX(0)' },
+                            '20%, 60%': { transform: 'translateX(-6px)' },
+                            '40%, 80%': { transform: 'translateX(6px)' },
+                        },
+                        pullLeft: {
+                            '0%, 100%': { transform: 'translateX(0) rotate(0deg)' },
+                            '40%': { transform: 'translateX(-14px) rotate(-6deg)' },
+                        },
+                        pullRight: {
+                            '0%, 100%': { transform: 'translateX(0) rotate(0deg)' },
+                            '40%': { transform: 'translateX(14px) rotate(6deg)' },
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        body {
+            background-color: #eef5fc;
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        sup {
+            font-size: 0.68em;
+            line-height: 0;
+            position: relative;
+            vertical-align: baseline;
+            top: -0.48em;
+            font-weight: 800;
+        }
+
+        .rope-texture {
+            background: repeating-linear-gradient(
+                -55deg,
+                #d97706,
+                #d97706 10px,
+                #f59e0b 10px,
+                #f59e0b 20px,
+                #b45309 20px,
+                #b45309 24px
+            );
+            box-shadow: 0 5px 12px rgba(120, 53, 15, 0.35), inset 0 2px 4px rgba(255, 255, 255, 0.45);
+        }
+
+        .rope-transition {
+            transition: transform 0.65s cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+
+        .game-btn {
+            transition: all 0.16s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        .game-btn:active:not(:disabled) {
+            transform: scale(0.96);
+        }
+
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 9999px;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col text-slate-800">
+
+    <!-- ===================================================================== -->
+    <!-- CONFIGURATION: Конфігурація Firebase                                  -->
+    <!-- ===================================================================== -->
+    <script>
+        const DEFAULT_FIREBASE_CONFIG = {
+            apiKey: "AIzaSyDvxfbn6z_iDJ5ZWSMu7fHiaH1BOTwGMg0",
+            authDomain: "math-battle-c2c68.firebaseapp.com",
+            databaseURL: "https://math-battle-c2c68-default-rtdb.europe-west1.firebasedatabase.app",
+            projectId: "math-battle-c2c68",
+            storageBucket: "math-battle-c2c68.firebasestorage.app",
+            messagingSenderId: "919298830912",
+            appId: "1:919298830912:web:611820510030c9eca2a5a5"
+        };
+    </script>
+
+    <!-- Canvas для святкового конфеті -->
+    <canvas id="confetti-canvas" class="fixed inset-0 pointer-events-none z-50"></canvas>
+
+    <!-- ===================================================================== -->
+    <!-- 1. СТАРТОВИЙ ЕКРАН (ВИБІР РОЛІ: ВЧИТЕЛЬ АБО УЧЕНЬ)                    -->
+    <!-- ===================================================================== -->
+    <div id="lobby-screen" class="flex-1 flex flex-col justify-between max-w-6xl mx-auto w-full px-4 py-5 sm:py-8">
+        
+        <div class="flex flex-wrap items-center justify-between gap-3">
+            <div id="sync-status-badge" class="inline-flex items-center gap-2 bg-white px-4 py-2 rounded-full shadow-sm border border-slate-200 text-xs sm:text-sm font-extrabold text-slate-700">
+                <span id="sync-dot" class="w-2.5 h-2.5 rounded-full bg-amber-500"></span>
+                <span id="sync-status-text">Режим: Локальна мережа / Вкладки (без Firebase)</span>
+            </div>
+
+            <div class="flex items-center gap-2">
+                <button onclick="openFirebaseModal()" class="game-btn flex items-center gap-2 bg-white hover:bg-indigo-50 text-indigo-700 font-extrabold text-xs sm:text-sm px-4 py-2 rounded-full shadow-sm border border-indigo-200 cursor-pointer">
+                    <span>🔥</span> Налаштувати Firebase (Онлайн-клас)
+                </button>
+                <button onclick="toggleSound()" class="sound-btn game-btn bg-white hover:bg-slate-50 text-slate-700 font-bold px-3.5 py-2 rounded-full shadow-sm border border-slate-200 text-sm cursor-pointer">
+                    <span class="sound-icon">🔊</span>
+                </button>
+            </div>
+        </div>
+
+        <header class="text-center my-4 sm:my-6">
+            <div class="inline-block bg-blue-100 text-blue-700 font-extrabold text-xs sm:text-sm uppercase tracking-wider px-4 py-1 rounded-full mb-2">
+                Алгебра • 7 клас • Жива дуель у реальному часі
+            </div>
+            <h1 class="font-display text-4xl sm:text-6xl font-black text-[#1e3a8a] tracking-tight">
+                Математичний батл
+            </h1>
+            <p class="text-slate-600 font-bold text-base sm:text-xl mt-2">
+                Множення одночлена на многочлен • Виклик гравців → Поява завдання
+            </p>
+        </header>
+
+        <div class="grid grid-cols-1 md:grid-cols-[1fr_auto_1fr] items-center gap-4 mb-6">
+            <div class="bg-gradient-to-br from-pink-500 to-rose-500 text-white rounded-3xl p-5 sm:p-6 shadow-lg border-4 border-white/50 flex items-center justify-between">
+                <div>
+                    <span class="bg-white/25 text-xs font-extrabold px-3 py-0.5 rounded-full">💗 Ліва сторона</span>
+                    <h2 class="font-display text-2xl sm:text-3xl font-extrabold mt-2">Команда «Дівчата»</h2>
+                    <p class="text-pink-100 text-sm font-bold mt-1">30 завдань • Перетягування канату</p>
+                </div>
+                <span class="text-5xl sm:text-6xl">👧</span>
+            </div>
+
+            <div class="flex justify-center">
+                <div class="w-14 h-14 sm:w-16 sm:h-16 rounded-full bg-white shadow-md border-4 border-slate-100 flex items-center justify-center font-display font-black text-xl sm:text-2xl text-slate-600">
+                    VS
+                </div>
+            </div>
+
+            <div class="bg-gradient-to-br from-sky-500 to-blue-600 text-white rounded-3xl p-5 sm:p-6 shadow-lg border-4 border-white/50 flex items-center justify-between">
+                <div>
+                    <span class="bg-white/25 text-xs font-extrabold px-3 py-0.5 rounded-full">💙 Права сторона</span>
+                    <h2 class="font-display text-2xl sm:text-3xl font-extrabold mt-2">Команда «Хлопці»</h2>
+                    <p class="text-sky-100 text-sm font-bold mt-1">Завдання відкривається після виклику</p>
+                </div>
+                <span class="text-5xl sm:text-6xl">👦</span>
+            </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            
+            <!-- Вхід для ВЧИТЕЛЯ -->
+            <div class="bg-white rounded-3xl p-6 sm:p-8 shadow-xl border-2 border-indigo-100 flex flex-col justify-between">
+                <div>
+                    <div class="flex items-center gap-3 mb-3">
+                        <div class="w-12 h-12 rounded-2xl bg-indigo-100 text-indigo-700 flex items-center justify-center text-2xl">
+                            👩‍🏫
+                        </div>
+                        <div>
+                            <h3 class="font-display text-xl sm:text-2xl font-extrabold text-slate-800">Я — Вчитель (Ведучий)</h3>
+                            <p class="text-slate-500 text-sm font-bold">Керування грою, вибір учнів зі списку та журнал ходів</p>
+                        </div>
+                    </div>
+                    <ul class="text-sm text-slate-600 font-semibold space-y-1.5 my-4 bg-slate-50 p-4 rounded-2xl border border-slate-100">
+                        <li>✅ Спочатку обирає та викликає дуелянтів</li>
+                        <li>✅ Натискає «Наступне завдання» — приклад з’являється у викликаних учнів</li>
+                        <li>✅ Бачить усі відповіді та спроби натискання поза чергою</li>
+                    </ul>
+                </div>
+
+                <button onclick="createHostRoom()" class="game-btn w-full bg-gradient-to-r from-indigo-600 to-blue-600 hover:from-indigo-700 hover:to-blue-700 text-white font-display font-extrabold text-lg py-4 rounded-2xl shadow-lg shadow-blue-600/25 flex items-center justify-center gap-2 cursor-pointer">
+                    <span>▶</span> Створити кімнату гри
+                </button>
+            </div>
+
+            <!-- Вхід для УЧНЯ -->
+            <div class="bg-white rounded-3xl p-6 sm:p-8 shadow-xl border-2 border-emerald-100 flex flex-col justify-between">
+                <div>
+                    <div class="flex items-center gap-3 mb-4">
+                        <div class="w-12 h-12 rounded-2xl bg-emerald-100 text-emerald-700 flex items-center justify-center text-2xl">
+                            🎒
+                        </div>
+                        <div>
+                            <h3 class="font-display text-xl sm:text-2xl font-extrabold text-slate-800">Я — Учень (Гравець)</h3>
+                            <p class="text-slate-500 text-sm font-bold">Вхід зі смартфона, планшета або комп'ютера</p>
+                        </div>
+                    </div>
+
+                    <div class="space-y-3">
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <div>
+                                <label class="block text-xs font-extrabold text-slate-500 uppercase mb-1">Код кімнати</label>
+                                <input id="join-room-code" type="text" maxlength="6" placeholder="Напр. 4821" class="w-full px-4 py-3 rounded-xl border-2 border-slate-200 focus:border-blue-500 focus:outline-none font-display font-extrabold text-lg uppercase tracking-widest text-center bg-slate-50">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-extrabold text-slate-500 uppercase mb-1">Твоє ім'я та прізвище</label>
+                                <input id="join-player-name" type="text" maxlength="22" placeholder="Напр. Олена К." class="w-full px-4 py-3 rounded-xl border-2 border-slate-200 focus:border-blue-500 focus:outline-none font-bold text-base bg-slate-50">
+                            </div>
+                        </div>
+
+                        <div>
+                            <label class="block text-xs font-extrabold text-slate-500 uppercase mb-1.5">Обери свою команду</label>
+                            <div class="grid grid-cols-2 gap-3">
+                                <button type="button" id="select-team-girls" onclick="selectJoinTeam('girls')" class="team-choice-btn p-3 rounded-2xl border-2 border-pink-400 bg-pink-50 text-pink-700 font-display font-extrabold flex items-center justify-center gap-2 cursor-pointer ring-2 ring-pink-300">
+                                    <span class="text-xl">👧</span> Дівчата
+                                </button>
+                                <button type="button" id="select-team-boys" onclick="selectJoinTeam('boys')" class="team-choice-btn p-3 rounded-2xl border-2 border-slate-200 bg-white text-slate-600 font-display font-extrabold flex items-center justify-center gap-2 cursor-pointer hover:border-sky-300">
+                                    <span class="text-xl">👦</span> Хлопці
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="mt-4">
+                    <p id="join-error-msg" class="hidden text-rose-600 text-xs font-extrabold mb-2 text-center"></p>
+                    <button onclick="joinAsStudent()" class="game-btn w-full bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-600 hover:to-teal-700 text-white font-display font-extrabold text-lg py-4 rounded-2xl shadow-lg shadow-emerald-600/25 flex items-center justify-center gap-2 cursor-pointer">
+                        <span>🚀</span> Приєднатися до гри
+                    </button>
+                </div>
+            </div>
+
+        </div>
+
+        <footer class="text-center text-xs text-slate-400 font-bold mt-6">
+            Перед початком раунду учні бачать лише екран очікування — завдання з’являється після виклику та натискання «Наступне завдання».
+        </footer>
+    </div>
+
+
+    <!-- ===================================================================== -->
+    <!-- 2. ЕКРАН ВЧИТЕЛЯ                                                      -->
+    <!-- ===================================================================== -->
+    <div id="host-screen" class="hidden flex-1 flex flex-col min-h-screen">
+        
+        <header class="bg-white shadow-md border-b border-slate-200 px-3 sm:px-6 py-2.5 z-30">
+            <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2">
+                
+                <div class="flex items-center gap-3 bg-gradient-to-r from-pink-500 to-rose-500 text-white px-4 py-2 rounded-2xl shadow-sm">
+                    <span class="text-2xl">👧</span>
+                    <div>
+                        <div class="font-display font-extrabold text-sm sm:text-base leading-tight">Дівчата</div>
+                        <div class="text-pink-100 text-xs font-mono font-bold">⏱️ <span id="host-girls-timer">00:00</span></div>
+                    </div>
+                    <div class="h-7 w-px bg-white/30"></div>
+                    <div id="host-girls-score" class="font-display text-2xl sm:text-3xl font-black">0</div>
+                </div>
+
+                <div class="flex flex-wrap items-center justify-center gap-2 order-3 lg:order-2 w-full lg:w-auto mt-1 lg:mt-0">
+                    <div class="bg-indigo-50 border-2 border-indigo-200 px-3.5 py-1 rounded-2xl flex items-center gap-2">
+                        <div>
+                            <span class="text-[10px] font-extrabold text-indigo-400 uppercase block leading-none">Код кімнати</span>
+                            <span id="host-room-code" class="font-display font-black text-lg sm:text-xl text-indigo-700 tracking-widest">0000</span>
+                        </div>
+                        <button onclick="copyInviteLink()" title="Скопіювати посилання для учнів" class="game-btn bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-extrabold px-2.5 py-1.5 rounded-xl cursor-pointer">
+                            🔗 Посилання
+                        </button>
+                    </div>
+
+                    <div class="bg-slate-100 border border-slate-200 px-3.5 py-1 rounded-2xl text-center">
+                        <span class="text-[10px] font-extrabold text-slate-400 uppercase block leading-none">Завдання</span>
+                        <span id="host-q-counter" class="font-display font-extrabold text-base sm:text-lg text-slate-800">0 / 30</span>
+                    </div>
+
+                    <button onclick="toggleSound()" class="sound-btn game-btn bg-slate-100 hover:bg-slate-200 p-2.5 rounded-xl border border-slate-200 text-sm cursor-pointer">
+                        <span class="sound-icon">🔊</span>
+                    </button>
+                    <button onclick="openSimulatorModal()" title="Додати тестових учнів для перевірки" class="game-btn bg-purple-100 hover:bg-purple-200 text-purple-800 font-extrabold px-3 py-2 rounded-xl border border-purple-200 text-xs cursor-pointer">
+                        🤖 Тест-учні
+                    </button>
+                    <button onclick="hostResetGame()" class="game-btn bg-amber-100 hover:bg-amber-200 text-amber-800 font-extrabold px-3 py-2 rounded-xl border border-amber-200 text-xs cursor-pointer">
+                        ↻ Заново
+                    </button>
+                </div>
+
+                <div class="flex items-center gap-3 bg-gradient-to-r from-sky-500 to-blue-600 text-white px-4 py-2 rounded-2xl shadow-sm order-2 lg:order-3">
+                    <div id="host-boys-score" class="font-display text-2xl sm:text-3xl font-black">0</div>
+                    <div class="h-7 w-px bg-white/30"></div>
+                    <div class="text-right">
+                        <div class="font-display font-extrabold text-sm sm:text-base leading-tight">Хлопці</div>
+                        <div class="text-sky-100 text-xs font-mono font-bold">⏱️ <span id="host-boys-timer">00:00</span></div>
+                    </div>
+                    <span class="text-2xl">👦</span>
+                </div>
+
+            </div>
+        </header>
+
+        <main class="flex-1 max-w-7xl mx-auto w-full p-3 sm:p-4 grid grid-cols-1 lg:grid-cols-12 gap-4">
+            
+            <!-- ЛІВА КОЛОНКА: ДІВЧАТА -->
+            <section class="lg:col-span-3 bg-white rounded-3xl shadow-md border-2 border-pink-200 flex flex-col overflow-hidden max-h-[420px] lg:max-h-[calc(100vh-110px)]">
+                <div class="bg-gradient-to-r from-pink-500 to-rose-500 text-white px-4 py-3 flex items-center justify-between">
+                    <div class="font-display font-extrabold text-base flex items-center gap-2">
+                        <span>👧</span> Дівчата (<span id="girls-count">0</span>)
+                    </div>
+                    <span class="text-[11px] bg-white/25 px-2 py-0.5 rounded-full font-bold">Клік — обрати</span>
+                </div>
+                <div id="host-girls-list" class="p-3 space-y-2 overflow-y-auto flex-1">
+                    <div class="text-center text-slate-400 text-xs font-bold py-6">
+                        Очікуємо підключення дівчат за кодом кімнати...
+                    </div>
+                </div>
+            </section>
+
+            <!-- ЦЕНТРАЛЬНА КОЛОНКА -->
+            <section class="lg:col-span-6 flex flex-col gap-3">
+                
+                <!-- Панель виклику та подачі завдання -->
+                <div class="bg-white rounded-3xl p-4 shadow-md border-2 border-indigo-100">
+                    <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+                        <span class="font-display font-extrabold text-sm text-indigo-900 uppercase tracking-wide">
+                            ⚔️ 1. Виклик учнів → 2. Подача завдання
+                        </span>
+                        <button onclick="pickRandomDuelists()" class="game-btn text-xs font-extrabold bg-slate-100 hover:bg-slate-200 text-slate-700 px-3 py-1 rounded-full cursor-pointer">
+                            🎲 Обрати випадково (хто менше грав)
+                        </button>
+                    </div>
+
+                    <div class="grid grid-cols-[1fr_auto_1fr] items-center gap-2 mb-3">
+                        <div id="selected-girl-box" class="bg-pink-50 border-2 border-dashed border-pink-300 rounded-2xl px-3 py-2 text-center">
+                            <span class="text-[10px] font-extrabold text-pink-400 uppercase block">Від Дівчат</span>
+                            <span id="selected-girl-name" class="font-display font-extrabold text-sm sm:text-base text-pink-700">Оберіть у списку ◀</span>
+                        </div>
+                        <span class="font-display font-black text-slate-400 text-sm">VS</span>
+                        <div id="selected-boy-box" class="bg-sky-50 border-2 border-dashed border-sky-300 rounded-2xl px-3 py-2 text-center">
+                            <span class="text-[10px] font-extrabold text-sky-400 uppercase block">Від Хлопців</span>
+                            <span id="selected-boy-name" class="font-display font-extrabold text-sm sm:text-base text-sky-700">▶ Оберіть у списку</span>
+                        </div>
+                    </div>
+
+                    <div class="flex flex-col sm:flex-row gap-2">
+                        <button id="call-duelists-btn" onclick="callDuelists()" class="game-btn flex-1 bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-white font-display font-extrabold text-sm sm:text-base py-3 px-4 rounded-2xl shadow-md cursor-pointer">
+                            🔔 1. Викликати учнів
+                        </button>
+                        <button id="next-question-btn" onclick="showNextQuestion()" class="game-btn flex-1 bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-600 hover:to-teal-700 text-white font-display font-extrabold text-sm sm:text-base py-3 px-4 rounded-2xl shadow-md cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed">
+                            2. Наступне завдання ➔
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Ігрове поле з канатом і завданням -->
+                <div class="rounded-3xl shadow-md border-2 border-slate-200 overflow-hidden relative bg-gradient-to-r from-pink-100 via-white to-sky-100 p-4">
+                    
+                    <div class="bg-white/95 rounded-2xl p-3.5 shadow-sm border border-slate-200 text-center mb-4">
+                        <div class="flex items-center justify-center gap-2 mb-1">
+                            <span id="host-q-level" class="bg-emerald-100 text-emerald-700 text-[11px] font-extrabold px-2.5 py-0.5 rounded-full">
+                                Очікування старту
+                            </span>
+                            <span id="host-round-status" class="text-xs font-extrabold text-amber-600">
+                                ⏸ Спочатку викличте учнів, потім натисніть «Наступне завдання»
+                            </span>
+                        </div>
+                        <div id="host-q-text" class="font-display text-2xl sm:text-4xl font-black text-slate-800 my-1">
+                            —
+                        </div>
+                    </div>
+
+                    <!-- Візуалізація канату -->
+                    <div class="my-3 py-2 relative flex flex-col items-center">
+                        <div class="w-full flex justify-between text-[11px] font-black px-2 mb-1.5">
+                            <span class="text-pink-600">◀ Фініш Дівчат (-5)</span>
+                            <span class="text-amber-600">ЦЕНТР (0)</span>
+                            <span class="text-sky-600">Фініш Хлопців (+5) ▶</span>
+                        </div>
+
+                        <div class="w-full h-16 relative flex items-center justify-center overflow-hidden rounded-2xl bg-white/50 border border-white">
+                            <div class="absolute top-0 bottom-0 left-1/2 -translate-x-1/2 w-0.5 bg-amber-400"></div>
+                            
+                            <div id="host-rope-assembly" class="rope-transition flex items-center justify-center w-[125%]">
+                                <div id="host-girls-puller" class="bg-pink-500 text-white px-2.5 py-1 rounded-xl font-extrabold text-xs shadow border border-white shrink-0">
+                                    👧 Дівчата
+                                </div>
+                                <div class="flex-1 h-3.5 rope-texture rounded-full relative flex items-center justify-center">
+                                    <div class="w-5 h-8 bg-red-600 rounded border-2 border-white shadow"></div>
+                                </div>
+                                <div id="host-boys-puller" class="bg-sky-600 text-white px-2.5 py-1 rounded-xl font-extrabold text-xs shadow border border-white shrink-0">
+                                    Хлопці 👦
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div id="host-options-preview" class="grid grid-cols-2 gap-2 mt-3"></div>
+                </div>
+
+                <!-- ЖИВИЙ ЖУРНАЛ -->
+                <div class="bg-white rounded-3xl p-4 shadow-md border-2 border-slate-200 flex-1 flex flex-col min-h-[160px] max-h-[240px]">
+                    <div class="flex items-center justify-between mb-2">
+                        <span class="font-display font-extrabold text-xs sm:text-sm text-slate-700 flex items-center gap-1.5">
+                            <span>🛡️</span> Живий журнал відповідей та контроль правил
+                        </span>
+                        <span class="text-[11px] font-bold text-slate-400">Оновлюється миттєво</span>
+                    </div>
+                    <div id="host-activity-log" class="space-y-1.5 overflow-y-auto flex-1 text-xs font-bold pr-1">
+                        <div class="text-slate-400 italic">Тут відображатимуться виклики учнів, відповіді та спроби натиснути поза чергою...</div>
+                    </div>
+                </div>
+
+            </section>
+
+            <!-- ПРАВА КОЛОНКА: ХЛОПЦІ -->
+            <section class="lg:col-span-3 bg-white rounded-3xl shadow-md border-2 border-sky-200 flex flex-col overflow-hidden max-h-[420px] lg:max-h-[calc(100vh-110px)]">
+                <div class="bg-gradient-to-r from-sky-500 to-blue-600 text-white px-4 py-3 flex items-center justify-between">
+                    <div class="font-display font-extrabold text-base flex items-center gap-2">
+                        <span>👦</span> Хлопці (<span id="boys-count">0</span>)
+                    </div>
+                    <span class="text-[11px] bg-white/25 px-2 py-0.5 rounded-full font-bold">Клік — обрати</span>
+                </div>
+                <div id="host-boys-list" class="p-3 space-y-2 overflow-y-auto flex-1">
+                    <div class="text-center text-slate-400 text-xs font-bold py-6">
+                        Очікуємо підключення хлопців за кодом кімнати...
+                    </div>
+                </div>
+            </section>
+
+        </main>
+    </div>
+
+
+    <!-- ===================================================================== -->
+    <!-- 3. ЕКРАН УЧНЯ (ЗАВДАННЯ ВИДНО ТІЛЬКИ ВИКЛИКАНИМ ПІСЛЯ КНОПКИ)      -->
+    <!-- ===================================================================== -->
+    <div id="student-screen" class="hidden flex-1 flex flex-col min-h-screen">
+        
+        <header id="student-header" class="bg-pink-600 text-white px-4 py-3 shadow-md">
+            <div class="max-w-2xl mx-auto flex items-center justify-between gap-2">
+                <div class="flex items-center gap-2.5">
+                    <span id="student-team-emoji" class="text-3xl">👧</span>
+                    <div>
+                        <div id="student-team-title" class="font-display font-extrabold text-base sm:text-lg leading-tight">
+                            Команда «Дівчата»
+                        </div>
+                        <div class="text-xs font-bold opacity-90">
+                            Гравець: <span id="student-my-name" class="underline">Олена К.</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="flex items-center gap-3">
+                    <div class="bg-black/20 px-3 py-1.5 rounded-xl text-center">
+                        <span class="text-[10px] uppercase block opacity-80 font-bold">Рахунок</span>
+                        <span id="student-score-display" class="font-display font-black text-base sm:text-lg">0 : 0</span>
+                    </div>
+                    <div class="bg-black/20 px-3 py-1.5 rounded-xl text-center">
+                        <span class="text-[10px] uppercase block opacity-80 font-bold">Час</span>
+                        <span id="student-timer-display" class="font-mono font-bold text-sm sm:text-base">00:00</span>
+                    </div>
+                    <button onclick="toggleSound()" class="sound-btn bg-white/20 hover:bg-white/30 p-2 rounded-xl text-sm cursor-pointer">
+                        <span class="sound-icon">🔊</span>
+                    </button>
+                </div>
+            </div>
+        </header>
+
+        <main id="student-main-bg" class="flex-1 bg-pink-50 px-4 py-4 flex flex-col justify-between max-w-2xl mx-auto w-full">
+            
+            <!-- Міні-канат та номер завдання -->
+            <div class="bg-white rounded-2xl p-3 shadow-sm border border-slate-200">
+                <div class="flex items-center justify-between text-xs font-extrabold text-slate-500 mb-1.5">
+                    <span>Завдання <span id="student-q-counter" class="text-slate-800">0 / 30</span></span>
+                    <span id="student-rope-status" class="text-indigo-600">Канат по центру</span>
+                </div>
+                <div class="w-full h-9 bg-gradient-to-r from-pink-100 via-slate-100 to-sky-100 rounded-xl relative flex items-center justify-center overflow-hidden border border-slate-200">
+                    <div class="absolute top-0 bottom-0 left-1/2 -translate-x-1/2 w-0.5 bg-amber-400"></div>
+                    <div id="student-rope-assembly" class="rope-transition flex items-center justify-center w-[120%]">
+                        <span class="text-base mr-1">👧</span>
+                        <div class="flex-1 h-2.5 rope-texture rounded-full relative flex items-center justify-center">
+                            <div class="w-3.5 h-5 bg-red-600 rounded-sm border border-white"></div>
+                        </div>
+                        <span class="text-base ml-1">👦</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Статус виклику + Картка завдання (прихована до моменту виклику та подачі завдання) -->
+            <div class="my-3">
+                <div id="student-turn-banner" class="rounded-2xl p-4 text-center font-display font-extrabold text-sm sm:text-base shadow-sm border-2 bg-amber-50 border-amber-300 text-amber-800">
+                    ⏳ Очікуємо, кого викличе вчитель...
+                </div>
+
+                <div id="student-question-card" class="hidden mt-3 bg-white rounded-3xl p-5 sm:p-7 shadow-md border-2 border-slate-200 text-center animate-pop-in">
+                    <span class="text-xs font-extrabold text-slate-400 uppercase tracking-wider block mb-1">
+                        Помнож одночлен на многочлен:
+                    </span>
+                    <div id="student-q-text" class="font-display text-3xl sm:text-5xl font-black text-slate-800 my-2"></div>
+                </div>
+
+                <div id="student-round-feedback" class="hidden mt-3 rounded-2xl p-3.5 text-center font-bold text-sm sm:text-base shadow-sm border-2 animate-pop-in"></div>
+            </div>
+
+            <!-- 4 кнопки відповідей (видимі лише викликаному учню під час активного раунду) -->
+            <div class="pb-2">
+                <div id="student-options-grid" class="hidden grid-cols-1 sm:grid-cols-2 gap-3"></div>
+            </div>
+
+        </main>
+    </div>
+
+
+    <!-- ===================================================================== -->
+    <!-- 4. МОДАЛЬНЕ ВІКНО ЗАВЕРШЕННЯ ГРИ                                      -->
+    <!-- ===================================================================== -->
+    <div id="end-modal" class="hidden fixed inset-0 bg-slate-900/75 backdrop-blur-md z-50 flex items-center justify-center p-4 overflow-y-auto">
+        <div class="bg-white rounded-3xl max-w-2xl w-full p-6 sm:p-8 shadow-2xl border-4 border-indigo-100 text-center animate-pop-in my-auto">
+            <div id="end-trophy" class="text-6xl mb-2">🏆</div>
+            <h2 id="end-winner-title" class="font-display text-3xl sm:text-4xl font-black text-[#1e3a8a] mb-1">
+                Перемогла команда «Дівчата»!
+            </h2>
+            <p id="end-winner-subtitle" class="text-slate-500 font-bold text-sm sm:text-base mb-5">
+                Вітаємо переможців математичного батлу!
+            </p>
+
+            <div class="grid grid-cols-2 gap-3 mb-5">
+                <div class="bg-pink-50 border-2 border-pink-200 rounded-2xl p-4">
+                    <div class="font-display font-extrabold text-pink-700 text-lg">👧 Дівчата</div>
+                    <div id="end-girls-total" class="font-display text-3xl font-black text-pink-600 my-1">0</div>
+                    <div class="text-xs font-bold text-slate-500">Час: <span id="end-girls-time">00:00</span></div>
+                </div>
+                <div class="bg-sky-50 border-2 border-sky-200 rounded-2xl p-4">
+                    <div class="font-display font-extrabold text-sky-700 text-lg">👦 Хлопці</div>
+                    <div id="end-boys-total" class="font-display text-3xl font-black text-sky-600 my-1">0</div>
+                    <div class="text-xs font-bold text-slate-500">Час: <span id="end-boys-time">00:00</span></div>
+                </div>
+            </div>
+
+            <div class="bg-slate-50 rounded-2xl p-4 border border-slate-200 text-left mb-5 max-h-48 overflow-y-auto">
+                <div class="font-display font-extrabold text-xs uppercase text-slate-500 mb-2">
+                    ⭐ Особистий внесок учнів у перемогу:
+                </div>
+                <div id="end-players-leaderboard" class="space-y-1.5 text-sm font-bold"></div>
+            </div>
+
+            <div id="end-host-controls" class="flex justify-center gap-3">
+                <button onclick="hostResetGame()" class="game-btn bg-indigo-600 hover:bg-indigo-700 text-white font-display font-extrabold px-7 py-3.5 rounded-2xl shadow-lg cursor-pointer">
+                    ↻ Нова гра
+                </button>
+                <button onclick="backToLobby()" class="game-btn bg-slate-100 hover:bg-slate-200 text-slate-700 font-extrabold px-6 py-3.5 rounded-2xl cursor-pointer">
+                    На головну
+                </button>
+            </div>
+        </div>
+    </div>
+
+
+    <!-- ===================================================================== -->
+    <!-- 5. МОДАЛЬНЕ ВІКНО НАЛАШТУВАННЯ FIREBASE                              -->
+    <!-- ===================================================================== -->
+    <div id="firebase-modal" class="hidden fixed inset-0 bg-slate-900/65 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+        <div class="bg-white rounded-3xl max-w-xl w-full p-6 sm:p-7 shadow-2xl border-2 border-slate-100 animate-pop-in">
+            <div class="flex items-center justify-between border-b border-slate-100 pb-3 mb-4">
+                <h3 class="font-display text-xl font-extrabold text-slate-800 flex items-center gap-2">
+                    <span>🔥</span> Підключення Firebase Realtime Database
+                </h3>
+                <button onclick="closeFirebaseModal()" class="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 font-bold text-slate-600">✕</button>
+            </div>
+
+            <p class="text-xs sm:text-sm text-slate-600 font-semibold mb-3">
+                Вставте конфігурацію проєкту Firebase Realtime Database:
+            </p>
+
+            <textarea id="firebase-config-input" rows="7" class="w-full p-3 rounded-2xl border-2 border-slate-200 focus:border-indigo-500 focus:outline-none font-mono text-xs bg-slate-50"></textarea>
+
+            <p id="firebase-modal-msg" class="text-xs font-extrabold mt-2 hidden"></p>
+
+            <div class="flex flex-wrap justify-end gap-2 mt-4">
+                <button onclick="clearFirebaseConfig()" class="game-btn bg-slate-100 hover:bg-slate-200 text-slate-600 font-bold text-xs px-4 py-2.5 rounded-xl cursor-pointer">
+                    Скинути (Локальний режим)
+                </button>
+                <button onclick="saveFirebaseConfig()" class="game-btn bg-indigo-600 hover:bg-indigo-700 text-white font-display font-extrabold text-sm px-6 py-2.5 rounded-xl shadow cursor-pointer">
+                    Зберегти та підключити
+                </button>
+            </div>
+        </div>
+    </div>
+
+
+    <!-- ===================================================================== -->
+    <!-- 6. СИМУЛЯТОР ТЕСТОВИХ УЧНІВ                                           -->
+    <!-- ===================================================================== -->
+    <div id="simulator-modal" class="hidden fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+        <div class="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border-2 border-purple-100 animate-pop-in">
+            <div class="flex items-center justify-between mb-3">
+                <h3 class="font-display text-lg font-extrabold text-purple-900">🤖 Симулятор класу (для тесту)</h3>
+                <button onclick="closeSimulatorModal()" class="w-8 h-8 rounded-full bg-slate-100 font-bold">✕</button>
+            </div>
+            <p class="text-xs text-slate-600 font-semibold mb-4">
+                Додайте тестових учнів до кімнати <strong id="sim-room-code"></strong>:
+            </p>
+            <div class="space-y-2.5">
+                <button onclick="addSimulatedClass()" class="game-btn w-full bg-purple-600 hover:bg-purple-700 text-white font-display font-extrabold py-3 rounded-xl text-sm cursor-pointer">
+                    ➕ Додати 4 дівчат і 4 хлопців у списки
+                </button>
+                <button onclick="simulateDuelistAnswer()" class="game-btn w-full bg-emerald-600 hover:bg-emerald-700 text-white font-display font-extrabold py-3 rounded-xl text-sm cursor-pointer">
+                    ⚡ Зімітувати відповідь викликаного учня
+                </button>
+                <button onclick="simulateCheatingAttempt()" class="game-btn w-full bg-amber-500 hover:bg-amber-600 text-white font-display font-extrabold py-3 rounded-xl text-sm cursor-pointer">
+                    ⚠️ Зімітувати спробу натискання поза чергою
+                </button>
+            </div>
+        </div>
+    </div>
+
+
+    <!-- ===================================================================== -->
+    <!-- JAVASCRIPT                                                            -->
+    <!-- ===================================================================== -->
+    <script>
+        const QUESTIONS_BANK = [
+            { id: 1, level: 'Початковий рівень', q: '2(x + 3)', correct: '2x + 6', options: ['2x + 6', '2x + 3', '2x − 6', '5x'] },
+            { id: 2, level: 'Початковий рівень', q: '5(a − 4)', correct: '5a − 20', options: ['5a − 20', '5a − 4', '5a + 20', 'a − 20'] },
+            { id: 3, level: 'Початковий рівень', q: '−3(y + 2)', correct: '−3y − 6', options: ['−3y − 6', '−3y + 6', '−3y + 2', '3y − 6'] },
+            { id: 4, level: 'Початковий рівень', q: '−4(m − 5)', correct: '−4m + 20', options: ['−4m + 20', '−4m − 20', '−4m − 5', '4m + 20'] },
+            { id: 5, level: 'Початковий рівень', q: 'x(x + 7)', correct: 'x<sup>2</sup> + 7x', options: ['x<sup>2</sup> + 7x', '2x + 7x', 'x<sup>2</sup> + 7', '8x<sup>2</sup>'] },
+            { id: 6, level: 'Початковий рівень', q: 'a(a − 6)', correct: 'a<sup>2</sup> − 6a', options: ['a<sup>2</sup> − 6a', 'a<sup>2</sup> − 6', '2a − 6a', 'a<sup>2</sup> + 6a'] },
+            { id: 7, level: 'Початковий рівень', q: '−b(b + 4)', correct: '−b<sup>2</sup> − 4b', options: ['−b<sup>2</sup> − 4b', '−b<sup>2</sup> + 4b', 'b<sup>2</sup> − 4b', '−b<sup>2</sup> + 4'] },
+            { id: 8, level: 'Початковий рівень', q: '−c(c − 8)', correct: '−c<sup>2</sup> + 8c', options: ['−c<sup>2</sup> + 8c', '−c<sup>2</sup> − 8c', 'c<sup>2</sup> − 8c', '−c<sup>2</sup> − 8'] },
+            { id: 9, level: 'Початковий рівень', q: '3x(x + 2)', correct: '3x<sup>2</sup> + 6x', options: ['3x<sup>2</sup> + 6x', '3x + 6x', '3x<sup>2</sup> + 2', '3x<sup>2</sup> + 5x'] },
+            { id: 10, level: 'Початковий рівень', q: '4y(2y − 3)', correct: '8y<sup>2</sup> − 12y', options: ['8y<sup>2</sup> − 12y', '6y<sup>2</sup> − 12y', '8y − 12y', '8y<sup>2</sup> − 3'] },
+            { id: 11, level: 'Початковий рівень', q: '−2a(3a + 5)', correct: '−6a<sup>2</sup> − 10a', options: ['−6a<sup>2</sup> − 10a', '−6a<sup>2</sup> + 10a', '−5a<sup>2</sup> − 10a', '6a<sup>2</sup> − 10a'] },
+            { id: 12, level: 'Початковий рівень', q: '−5m(2m − 1)', correct: '−10m<sup>2</sup> + 5m', options: ['−10m<sup>2</sup> + 5m', '−10m<sup>2</sup> − 5m', '−10m<sup>2</sup> − 1', '−7m<sup>2</sup> + 5m'] },
+            { id: 13, level: 'Початковий рівень', q: '2x(x<sup>2</sup> + 4)', correct: '2x<sup>3</sup> + 8x', options: ['2x<sup>3</sup> + 8x', '2x<sup>2</sup> + 8x', '2x<sup>3</sup> + 4', '3x<sup>3</sup> + 8x'] },
+            { id: 14, level: 'Початковий рівень', q: '3b(b<sup>2</sup> − 2b)', correct: '3b<sup>3</sup> − 6b<sup>2</sup>', options: ['3b<sup>3</sup> − 6b<sup>2</sup>', '3b<sup>2</sup> − 6b', '3b<sup>3</sup> − 6b', '3b<sup>3</sup> + 6b<sup>2</sup>'] },
+            { id: 15, level: 'Початковий рівень', q: '−x(x<sup>2</sup> − 5x)', correct: '−x<sup>3</sup> + 5x<sup>2</sup>', options: ['−x<sup>3</sup> + 5x<sup>2</sup>', '−x<sup>3</sup> − 5x<sup>2</sup>', '−x<sup>2</sup> + 5x', 'x<sup>3</sup> + 5x<sup>2</sup>'] },
+            { id: 16, level: 'Середній рівень', q: '2x(3x<sup>2</sup> − 4x + 1)', correct: '6x<sup>3</sup> − 8x<sup>2</sup> + 2x', options: ['6x<sup>3</sup> − 8x<sup>2</sup> + 2x', '6x<sup>3</sup> − 8x<sup>2</sup> + 1', '5x<sup>3</sup> − 6x<sup>2</sup> + 2x', '6x<sup>2</sup> − 8x + 2x'] },
+            { id: 17, level: 'Середній рівень', q: '−3a(2a<sup>2</sup> + a − 5)', correct: '−6a<sup>3</sup> − 3a<sup>2</sup> + 15a', options: ['−6a<sup>3</sup> − 3a<sup>2</sup> + 15a', '−6a<sup>3</sup> + 3a<sup>2</sup> − 15a', '−6a<sup>3</sup> − 3a<sup>2</sup> − 15a', '−6a<sup>2</sup> − 3a + 15a'] },
+            { id: 18, level: 'Середній рівень', q: '4xy(2x − 3y)', correct: '8x<sup>2</sup>y − 12xy<sup>2</sup>', options: ['8x<sup>2</sup>y − 12xy<sup>2</sup>', '8xy − 12xy', '6x<sup>2</sup>y − 7xy<sup>2</sup>', '8x<sup>2</sup>y<sup>2</sup> − 12x<sup>2</sup>y<sup>2</sup>'] },
+            { id: 19, level: 'Середній рівень', q: '−2ab(3a − 4b)', correct: '−6a<sup>2</sup>b + 8ab<sup>2</sup>', options: ['−6a<sup>2</sup>b + 8ab<sup>2</sup>', '−6a<sup>2</sup>b − 8ab<sup>2</sup>', '−6ab + 8ab', '6a<sup>2</sup>b − 8ab<sup>2</sup>'] },
+            { id: 20, level: 'Середній рівень', q: '5x<sup>2</sup>(2x<sup>3</sup> − x + 3)', correct: '10x<sup>5</sup> − 5x<sup>3</sup> + 15x<sup>2</sup>', options: ['10x<sup>5</sup> − 5x<sup>3</sup> + 15x<sup>2</sup>', '10x<sup>6</sup> − 5x<sup>2</sup> + 15x<sup>2</sup>', '10x<sup>5</sup> − 5x<sup>3</sup> + 3', '7x<sup>5</sup> − 5x<sup>3</sup> + 15x<sup>2</sup>'] },
+            { id: 21, level: 'Середній рівень', q: '−4y<sup>2</sup>(y<sup>2</sup> − 3y + 2)', correct: '−4y<sup>4</sup> + 12y<sup>3</sup> − 8y<sup>2</sup>', options: ['−4y<sup>4</sup> + 12y<sup>3</sup> − 8y<sup>2</sup>', '−4y<sup>4</sup> − 12y<sup>3</sup> + 8y<sup>2</sup>', '−4y<sup>4</sup> + 12y<sup>3</sup> − 2', '−4y<sup>2</sup> + 12y − 8'] },
+            { id: 22, level: 'Середній рівень', q: '0,5x(4x − 6)', correct: '2x<sup>2</sup> − 3x', options: ['2x<sup>2</sup> − 3x', '20x<sup>2</sup> − 30x', '2x<sup>2</sup> − 6', '0,2x<sup>2</sup> − 0,3x'] },
+            { id: 23, level: 'Середній рівень', q: '−0,2a(10a<sup>2</sup> − 5a)', correct: '−2a<sup>3</sup> + a<sup>2</sup>', options: ['−2a<sup>3</sup> + a<sup>2</sup>', '−2a<sup>3</sup> − a<sup>2</sup>', '−20a<sup>3</sup> + 10a<sup>2</sup>', '−0,2a<sup>3</sup> + 0,1a<sup>2</sup>'] },
+            { id: 24, level: 'Середній рівень', q: '3x(x − 2) + 6x', correct: '3x<sup>2</sup>', options: ['3x<sup>2</sup>', '3x<sup>2</sup> + 12x', '3x<sup>2</sup> − 6x', '9x<sup>2</sup>'] },
+            { id: 25, level: 'Середній рівень', q: '4a(a + 3) − 4a<sup>2</sup>', correct: '12a', options: ['12a', '8a<sup>2</sup> + 12a', '3a', '12a<sup>2</sup>'] },
+            { id: 26, level: 'Середній рівень', q: '2(3x − 1) + 3(2x + 4)', correct: '12x + 10', options: ['12x + 10', '12x + 14', '6x + 10', '12x + 3'] },
+            { id: 27, level: 'Середній рівень', q: '5(y − 2) − 2(y − 5)', correct: '3y', options: ['3y', '3y − 20', '3y + 20', '7y − 20'] },
+            { id: 28, level: 'Середній рівень', q: 'x(x + 4) − x(x − 2)', correct: '6x', options: ['6x', '2x', '2x<sup>2</sup> + 2x', '6x<sup>2</sup>'] },
+            { id: 29, level: 'Середній рівень', q: '3m(m − 2) − m(3m + 1)', correct: '−7m', options: ['−7m', '−5m', '6m<sup>2</sup> − 7m', '−7m<sup>2</sup>'] },
+            { id: 30, level: 'Середній рівень', q: '−2c(c<sup>2</sup> − 3c + 1) + 2c<sup>3</sup>', correct: '6c<sup>2</sup> − 2c', options: ['6c<sup>2</sup> − 2c', '−6c<sup>2</sup> − 2c', '4c<sup>3</sup> + 6c<sup>2</sup> − 2c', '6c<sup>2</sup> + 2c'] }
+        ];
+
+        const WIN_THRESHOLD = 5;
+
+        // Звуковий рушій
+        let soundEnabled = true;
+        let audioCtx = null;
+
+        function initAudio() {
+            if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            if (audioCtx.state === 'suspended') audioCtx.resume();
+        }
+
+        function playTone(freq, type, dur, delay = 0, vol = 0.16) {
+            if (!soundEnabled) return;
+            try {
+                initAudio();
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.type = type;
+                osc.frequency.setValueAtTime(freq, audioCtx.currentTime + delay);
+                gain.gain.setValueAtTime(vol, audioCtx.currentTime + delay);
+                gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + delay + dur);
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+                osc.start(audioCtx.currentTime + delay);
+                osc.stop(audioCtx.currentTime + delay + dur);
+            } catch (e) {}
+        }
+
+        function playCallChime() {
+            playTone(587.33, 'sine', 0.15, 0, 0.22);
+            playTone(880.00, 'triangle', 0.28, 0.1, 0.25);
+        }
+
+        function playCorrectSound() {
+            playTone(523.25, 'sine', 0.15, 0, 0.18);
+            playTone(659.25, 'sine', 0.15, 0.08, 0.18);
+            playTone(783.99, 'triangle', 0.3, 0.16, 0.22);
+        }
+
+        function playWrongSound() {
+            playTone(250, 'sawtooth', 0.2, 0, 0.12);
+            playTone(185, 'sawtooth', 0.32, 0.14, 0.12);
+        }
+
+        function playWinFanfare() {
+            [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => playTone(f, 'triangle', 0.35, i * 0.12, 0.22));
+        }
+
+        function toggleSound() {
+            soundEnabled = !soundEnabled;
+            document.querySelectorAll('.sound-icon').forEach(el => el.textContent = soundEnabled ? '🔊' : '🔇');
+            if (soundEnabled) playTone(600, 'sine', 0.1, 0, 0.1);
+        }
+
+        // Транспорт реального часу
+        let firebaseDb = null;
+        let isFirebaseActive = false;
+        let localChannel = null;
+
+        function setupRealtimeTransport() {
+            const savedRaw = localStorage.getItem('math_battle_firebase_cfg');
+            let config = DEFAULT_FIREBASE_CONFIG;
+            if (savedRaw) {
+                try { config = JSON.parse(savedRaw); } catch (e) {}
+            }
+
+            if (config && config.databaseURL) {
+                try {
+                    if (!firebase.apps.length) {
+                        firebase.initializeApp(config);
+                    }
+                    firebaseDb = firebase.database();
+                    isFirebaseActive = true;
+                    document.getElementById('sync-dot').className = 'w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse';
+                    document.getElementById('sync-status-text').textContent = 'Онлайн-режим: Підключено до Firebase (для всього класу)';
+                    return;
+                } catch (err) {
+                    console.error('Firebase init error:', err);
+                }
+            }
+
+            isFirebaseActive = false;
+            localChannel = new BroadcastChannel('math_battle_live_channel');
+            document.getElementById('sync-dot').className = 'w-2.5 h-2.5 rounded-full bg-amber-500';
+            document.getElementById('sync-status-text').textContent = 'Режим: Локальна синхронізація вкладок';
+        }
+
+        function openFirebaseModal() {
+            const saved = localStorage.getItem('math_battle_firebase_cfg');
+            if (saved) document.getElementById('firebase-config-input').value = saved;
+            document.getElementById('firebase-modal').classList.remove('hidden');
+        }
+
+        function closeFirebaseModal() {
+            document.getElementById('firebase-modal').classList.add('hidden');
+        }
+
+        function saveFirebaseConfig() {
+            const raw = document.getElementById('firebase-config-input').value.trim();
+            const msg = document.getElementById('firebase-modal-msg');
+            try {
+                const cleaned = raw.replace(/const\s+\w+\s*=\s*/, '').replace(/;$/, '');
+                const parsed = Function('"use strict";return (' + cleaned + ')')();
+                if (!parsed || !parsed.databaseURL) {
+                    throw new Error('У конфігурації обов’язково має бути поле "databaseURL"!');
+                }
+                localStorage.setItem('math_battle_firebase_cfg', JSON.stringify(parsed));
+                msg.textContent = '✅ Збережено! Сторінка перезавантажиться...';
+                msg.className = 'text-xs font-extrabold mt-2 text-emerald-600';
+                msg.classList.remove('hidden');
+                setTimeout(() => location.reload(), 900);
+            } catch (e) {
+                msg.textContent = '❌ Помилка формату: ' + e.message;
+                msg.className = 'text-xs font-extrabold mt-2 text-rose-600';
+                msg.classList.remove('hidden');
+            }
+        }
+
+        function clearFirebaseConfig() {
+            localStorage.removeItem('math_battle_firebase_cfg');
+            location.reload();
+        }
+
+        // Стан кімнати
+        // status: 'waiting' (очікує виклику учнів), 'called' (учнів викликано, чекаємо на "Наступне завдання"),
+        // 'active' (завдання відкрито для викликаних учнів), 'answered' (відповідь дано), 'finished' (гра завершена)
+        let myRole = null;
+        let myRoomCode = null;
+        let myPlayerId = null;
+        let myPlayerName = '';
+        let myTeam = 'girls';
+
+        let selectedGirlId = null;
+        let selectedBoyId = null;
+        let hostTimerInterval = null;
+        let lastAnnouncedCallKey = '';
+
+        let roomState = {
+            code: '',
+            status: 'waiting',
+            questionIndex: -1,
+            questionShown: false,
+            shuffledOptions: [],
+            girlsScore: 0,
+            boysScore: 0,
+            girlsTime: 0,
+            boysTime: 0,
+            ropePosition: 0,
+            activeGirlId: null,
+            activeBoyId: null,
+            roundStartTime: 0,
+            lastAnswerResult: null,
+            players: {},
+            logs: []
+        };
+
+        function pushRoomState(newState) {
+            roomState = newState;
+            if (isFirebaseActive && firebaseDb) {
+                firebaseDb.ref(`rooms/${myRoomCode}`).set(roomState);
+            } else {
+                localStorage.setItem(`mb_room_${myRoomCode}`, JSON.stringify(roomState));
+                if (localChannel) {
+                    localChannel.postMessage({ type: 'STATE_UPDATE', roomCode: myRoomCode, state: roomState });
+                }
+                handleRoomStateUpdated(roomState);
+            }
+        }
+
+        function sendPlayerAction(actionPayload) {
+            if (isFirebaseActive && firebaseDb) {
+                const actionRef = firebaseDb.ref(`rooms/${myRoomCode}/actions`).push();
+                actionRef.set({ ...actionPayload, timestamp: Date.now() });
+            } else {
+                if (localChannel) {
+                    localChannel.postMessage({ type: 'PLAYER_ACTION', roomCode: myRoomCode, payload: actionPayload });
+                }
+                if (myRole === 'host') {
+                    processActionOnHost(actionPayload);
+                }
+            }
+        }
+
+        function subscribeToRoom(code) {
+            if (isFirebaseActive && firebaseDb) {
+                firebaseDb.ref(`rooms/${code}`).on('value', (snap) => {
+                    const data = snap.val();
+                    if (data) {
+                        roomState = {
+                            ...data,
+                            players: data.players || {},
+                            logs: data.logs ? Object.values(data.logs) : []
+                        };
+                        handleRoomStateUpdated(roomState);
+                    }
+                });
+
+                if (myRole === 'host') {
+                    firebaseDb.ref(`rooms/${code}/actions`).on('child_added', (snap) => {
+                        const action = snap.val();
+                        if (action) {
+                            processActionOnHost(action);
+                            snap.ref.remove();
+                        }
+                    });
+                }
+            } else {
+                const raw = localStorage.getItem(`mb_room_${code}`);
+                if (raw) {
+                    roomState = JSON.parse(raw);
+                    handleRoomStateUpdated(roomState);
+                }
+
+                if (localChannel) {
+                    localChannel.onmessage = (event) => {
+                        const msg = event.data;
+                        if (msg.roomCode !== myRoomCode) return;
+                        if (msg.type === 'STATE_UPDATE') {
+                            roomState = msg.state;
+                            handleRoomStateUpdated(roomState);
+                        } else if (msg.type === 'PLAYER_ACTION' && myRole === 'host') {
+                            processActionOnHost(msg.payload);
+                        }
+                    };
+                }
+
+                window.addEventListener('storage', (e) => {
+                    if (e.key === `mb_room_${myRoomCode}` && e.newValue) {
+                        roomState = JSON.parse(e.newValue);
+                        handleRoomStateUpdated(roomState);
+                    }
+                });
+            }
+        }
+
+        function shuffleArray(arr) {
+            const copy = [...arr];
+            for (let i = copy.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [copy[i], copy[j]] = [copy[j], copy[i]];
+            }
+            return copy;
+        }
+
+        function formatTime(sec) {
+            const m = Math.floor(sec / 60).toString().padStart(2, '0');
+            const s = (sec % 60).toString().padStart(2, '0');
+            return `${m}:${s}`;
+        }
+
+        function selectJoinTeam(team) {
+            myTeam = team;
+            const gBtn = document.getElementById('select-team-girls');
+            const bBtn = document.getElementById('select-team-boys');
+            if (team === 'girls') {
+                gBtn.className = 'team-choice-btn p-3 rounded-2xl border-2 border-pink-400 bg-pink-50 text-pink-700 font-display font-extrabold flex items-center justify-center gap-2 cursor-pointer ring-2 ring-pink-300';
+                bBtn.className = 'team-choice-btn p-3 rounded-2xl border-2 border-slate-200 bg-white text-slate-600 font-display font-extrabold flex items-center justify-center gap-2 cursor-pointer hover:border-sky-300';
+            } else {
+                bBtn.className = 'team-choice-btn p-3 rounded-2xl border-2 border-sky-400 bg-sky-50 text-sky-700 font-display font-extrabold flex items-center justify-center gap-2 cursor-pointer ring-2 ring-sky-300';
+                gBtn.className = 'team-choice-btn p-3 rounded-2xl border-2 border-slate-200 bg-white text-slate-600 font-display font-extrabold flex items-center justify-center gap-2 cursor-pointer hover:border-pink-300';
+            }
+        }
+
+        function createHostRoom() {
+            initAudio();
+            myRole = 'host';
+            myRoomCode = Math.floor(1000 + Math.random() * 9000).toString();
+            selectedGirlId = null;
+            selectedBoyId = null;
+
+            const initialState = {
+                code: myRoomCode,
+                status: 'waiting',
+                questionIndex: -1,
+                questionShown: false,
+                shuffledOptions: [],
+                girlsScore: 0,
+                boysScore: 0,
+                girlsTime: 0,
+                boysTime: 0,
+                ropePosition: 0,
+                activeGirlId: null,
+                activeBoyId: null,
+                roundStartTime: 0,
+                lastAnswerResult: null,
+                players: {},
+                logs: [
+                    { id: 1, time: getNowTime(), type: 'info', text: `Кімнату #${myRoomCode} створено. Спочатку оберіть і викличте учнів, а тоді натисніть «Наступне завдання».` }
+                ]
+            };
+
+            document.getElementById('lobby-screen').classList.add('hidden');
+            document.getElementById('host-screen').classList.remove('hidden');
+            document.getElementById('host-room-code').textContent = myRoomCode;
+
+            subscribeToRoom(myRoomCode);
+            pushRoomState(initialState);
+            startHostTimers();
+        }
+
+        async function joinAsStudent() {
+            initAudio();
+            const code = document.getElementById('join-room-code').value.trim();
+            const name = document.getElementById('join-player-name').value.trim();
+            const errEl = document.getElementById('join-error-msg');
+
+            if (!code || code.length < 4) {
+                errEl.textContent = '⚠️ Введіть 4-значний код кімнати, який показав вчитель!';
+                errEl.classList.remove('hidden');
+                return;
+            }
+            if (!name || name.length < 2) {
+                errEl.textContent = '⚠️ Введіть своє ім’я та першу літеру прізвища!';
+                errEl.classList.remove('hidden');
+                return;
+            }
+
+            if (isFirebaseActive && firebaseDb) {
+                const snap = await firebaseDb.ref(`rooms/${code}/code`).once('value');
+                if (!snap.exists()) {
+                    errEl.textContent = '❌ Кімнату з таким кодом не знайдено. Перевірте код!';
+                    errEl.classList.remove('hidden');
+                    return;
+                }
+            } else {
+                const raw = localStorage.getItem(`mb_room_${code}`);
+                if (!raw) {
+                    errEl.textContent = '❌ Кімнату не знайдено у цьому браузері.';
+                    errEl.classList.remove('hidden');
+                    return;
+                }
+            }
+
+            errEl.classList.add('hidden');
+            myRole = 'student';
+            myRoomCode = code;
+            myPlayerName = name;
+            myPlayerId = 'p_' + Math.random().toString(36).substring(2, 9);
+
+            applyStudentTeamTheme();
+
+            document.getElementById('lobby-screen').classList.add('hidden');
+            document.getElementById('student-screen').classList.remove('hidden');
+
+            subscribeToRoom(myRoomCode);
+
+            sendPlayerAction({
+                type: 'JOIN',
+                playerId: myPlayerId,
+                name: myPlayerName,
+                team: myTeam
+            });
+
+            document.addEventListener('visibilitychange', () => {
+                if (document.hidden && myRole === 'student' && roomState.status === 'active' && roomState.questionShown) {
+                    const isMyTurn = (roomState.activeGirlId === myPlayerId || roomState.activeBoyId === myPlayerId);
+                    if (isMyTurn) {
+                        sendPlayerAction({
+                            type: 'VIOLATION',
+                            playerId: myPlayerId,
+                            name: myPlayerName,
+                            team: myTeam,
+                            reason: 'згорнув(ла) вкладку під час свого ходу!'
+                        });
+                    }
+                }
+            });
+        }
+
+        function applyStudentTeamTheme() {
+            const header = document.getElementById('student-header');
+            const mainBg = document.getElementById('student-main-bg');
+            const emoji = document.getElementById('student-team-emoji');
+            const title = document.getElementById('student-team-title');
+            const nameEl = document.getElementById('student-my-name');
+
+            nameEl.textContent = myPlayerName;
+
+            if (myTeam === 'girls') {
+                header.className = 'bg-gradient-to-r from-pink-500 to-rose-600 text-white px-4 py-3 shadow-md';
+                mainBg.className = 'flex-1 bg-pink-50 px-4 py-4 flex flex-col justify-between max-w-2xl mx-auto w-full';
+                emoji.textContent = '👧';
+                title.textContent = 'Команда «Дівчата»';
+            } else {
+                header.className = 'bg-gradient-to-r from-sky-500 to-blue-600 text-white px-4 py-3 shadow-md';
+                mainBg.className = 'flex-1 bg-sky-50 px-4 py-4 flex flex-col justify-between max-w-2xl mx-auto w-full';
+                emoji.textContent = '👦';
+                title.textContent = 'Команда «Хлопці»';
+            }
+        }
+
+        function getNowTime() {
+            const d = new Date();
+            return d.toTimeString().slice(0, 8);
+        }
+
+        function addLogEntry(state, type, text) {
+            const logs = Array.isArray(state.logs) ? [...state.logs] : [];
+            logs.unshift({
+                id: Date.now() + Math.random(),
+                time: getNowTime(),
+                type,
+                text
+            });
+            return logs.slice(0, 40);
+        }
+
+        function processActionOnHost(action) {
+            if (myRole !== 'host') return;
+            let nextState = JSON.parse(JSON.stringify(roomState));
+            if (!nextState.players) nextState.players = {};
+
+            if (action.type === 'JOIN') {
+                nextState.players[action.playerId] = {
+                    id: action.playerId,
+                    name: action.name,
+                    team: action.team,
+                    calls: 0,
+                    score: 0,
+                    online: true
+                };
+                const teamLabel = action.team === 'girls' ? 'Дівчата 💗' : 'Хлопці 💙';
+                nextState.logs = addLogEntry(nextState, 'join', `Гравець ${action.name} приєднався до команди «${teamLabel}».`);
+                pushRoomState(nextState);
+                return;
+            }
+
+            if (action.type === 'VIOLATION') {
+                const teamLabel = action.team === 'girls' ? 'Дівчата' : 'Хлопці';
+                nextState.logs = addLogEntry(
+                    nextState,
+                    'violation',
+                    `⚠️ УВАГА! ${action.name} (${teamLabel}) ${action.reason}`
+                );
+                playWrongSound();
+                pushRoomState(nextState);
+                return;
+            }
+
+            if (action.type === 'ANSWER') {
+                if (nextState.status !== 'active' || !nextState.questionShown || nextState.questionIndex < 0) {
+                    nextState.logs = addLogEntry(
+                        nextState,
+                        'violation',
+                        `⚠️ ${action.name} натиснув відповідь, коли завдання неактивне!`
+                    );
+                    pushRoomState(nextState);
+                    return;
+                }
+
+                const isAuthorized = (action.playerId === nextState.activeGirlId || action.playerId === nextState.activeBoyId);
+                if (!isAuthorized) {
+                    const teamLabel = action.team === 'girls' ? 'Дівчата' : 'Хлопці';
+                    nextState.logs = addLogEntry(
+                        nextState,
+                        'violation',
+                        `🚨 ПОРУШЕННЯ ПРАВИЛ! Невикликаний учень ${action.name} (${teamLabel}) намагався відповісти поза чергою!`
+                    );
+                    playWrongSound();
+                    pushRoomState(nextState);
+                    return;
+                }
+
+                nextState.status = 'answered';
+                nextState.questionShown = false;
+                const qObj = QUESTIONS_BANK[nextState.questionIndex];
+                const isCorrect = (action.chosenOption === qObj.correct);
+                const elapsedSec = ((Date.now() - nextState.roundStartTime) / 1000).toFixed(1);
+                const teamLabel = action.team === 'girls' ? 'Дівчата' : 'Хлопці';
+
+                if (isCorrect) {
+                    playCorrectSound();
+                    if (action.team === 'girls') {
+                        nextState.girlsScore += 1;
+                        nextState.ropePosition = Math.max(-WIN_THRESHOLD, nextState.ropePosition - 1);
+                    } else {
+                        nextState.boysScore += 1;
+                        nextState.ropePosition = Math.min(WIN_THRESHOLD, nextState.ropePosition + 1);
+                    }
+                    if (nextState.players[action.playerId]) {
+                        nextState.players[action.playerId].score += 1;
+                    }
+                    nextState.logs = addLogEntry(
+                        nextState,
+                        'correct',
+                        `✅ ${action.name} (${teamLabel}) відповів(ла) ПРАВИЛЬНО за ${elapsedSec} с! (+1 бал)`
+                    );
+                } else {
+                    playWrongSound();
+                    nextState.logs = addLogEntry(
+                        nextState,
+                        'wrong',
+                        `❌ ${action.name} (${teamLabel}) помилився(лася) за ${elapsedSec} с.`
+                    );
+                }
+
+                nextState.lastAnswerResult = {
+                    team: action.team,
+                    playerId: action.playerId,
+                    playerName: action.name,
+                    chosenOption: action.chosenOption,
+                    isCorrect,
+                    correctOption: qObj.correct,
+                    elapsedSec
+                };
+
+                const isRopeWon = Math.abs(nextState.ropePosition) >= WIN_THRESHOLD;
+                const isLastQ = nextState.questionIndex >= QUESTIONS_BANK.length - 1;
+                if (isRopeWon || isLastQ) {
+                    nextState.status = 'finished';
+                    playWinFanfare();
+                }
+
+                pushRoomState(nextState);
+            }
+        }
+
+        // Дії вчителя: 1) Викликати учнів, 2) Наступне завдання
+        function selectDuelist(team, playerId) {
+            if (roomState.status === 'active') return;
+            if (team === 'girls') {
+                selectedGirlId = (selectedGirlId === playerId) ? null : playerId;
+            } else {
+                selectedBoyId = (selectedBoyId === playerId) ? null : playerId;
+            }
+            renderHostPlayersLists();
+            updateSelectedDuelistsUI();
+        }
+
+        function pickRandomDuelists() {
+            if (roomState.status === 'active') return;
+            const players = Object.values(roomState.players || {});
+            const girls = players.filter(p => p.team === 'girls');
+            const boys = players.filter(p => p.team === 'boys');
+
+            if (girls.length > 0) {
+                const minCallsG = Math.min(...girls.map(g => g.calls || 0));
+                const candidatesG = girls.filter(g => (g.calls || 0) === minCallsG);
+                selectedGirlId = candidatesG[Math.floor(Math.random() * candidatesG.length)].id;
+            }
+            if (boys.length > 0) {
+                const minCallsB = Math.min(...boys.map(b => b.calls || 0));
+                const candidatesB = boys.filter(b => (b.calls || 0) === minCallsB);
+                selectedBoyId = candidatesB[Math.floor(Math.random() * candidatesB.length)].id;
+            }
+            renderHostPlayersLists();
+            updateSelectedDuelistsUI();
+        }
+
+        function updateSelectedDuelistsUI() {
+            const players = roomState.players || {};
+            const gNameEl = document.getElementById('selected-girl-name');
+            const bNameEl = document.getElementById('selected-boy-name');
+            const gBox = document.getElementById('selected-girl-box');
+            const bBox = document.getElementById('selected-boy-box');
+
+            if (selectedGirlId && players[selectedGirlId]) {
+                gNameEl.textContent = `🔥 ${players[selectedGirlId].name}`;
+                gBox.className = 'bg-pink-100 border-2 border-pink-500 rounded-2xl px-3 py-2 text-center shadow-sm';
+            } else {
+                gNameEl.textContent = 'Оберіть у списку ◀';
+                gBox.className = 'bg-pink-50 border-2 border-dashed border-pink-300 rounded-2xl px-3 py-2 text-center';
+            }
+
+            if (selectedBoyId && players[selectedBoyId]) {
+                bNameEl.textContent = `🔥 ${players[selectedBoyId].name}`;
+                bBox.className = 'bg-sky-100 border-2 border-sky-500 rounded-2xl px-3 py-2 text-center shadow-sm';
+            } else {
+                bNameEl.textContent = '▶ Оберіть у списку';
+                bBox.className = 'bg-sky-50 border-2 border-dashed border-sky-300 rounded-2xl px-3 py-2 text-center';
+            }
+        }
+
+        // КРОК 1: Вчитель викликає учнів (завдання для учнів ще приховане)
+        function callDuelists() {
+            if (roomState.status === 'active') return;
+            if (!selectedGirlId && !selectedBoyId) {
+                const btn = document.getElementById('call-duelists-btn');
+                btn.classList.add('animate-shake');
+                setTimeout(() => btn.classList.remove('animate-shake'), 450);
+                return;
+            }
+
+            let nextState = JSON.parse(JSON.stringify(roomState));
+            nextState.status = 'called';
+            nextState.questionShown = false;
+            nextState.activeGirlId = selectedGirlId;
+            nextState.activeBoyId = selectedBoyId;
+            nextState.lastAnswerResult = null;
+
+            const calledNames = [];
+            if (selectedGirlId && nextState.players[selectedGirlId]) {
+                nextState.players[selectedGirlId].calls = (nextState.players[selectedGirlId].calls || 0) + 1;
+                calledNames.push(`${nextState.players[selectedGirlId].name} (Дівчата)`);
+            }
+            if (selectedBoyId && nextState.players[selectedBoyId]) {
+                nextState.players[selectedBoyId].calls = (nextState.players[selectedBoyId].calls || 0) + 1;
+                calledNames.push(`${nextState.players[selectedBoyId].name} (Хлопці)`);
+            }
+
+            playCallChime();
+            nextState.logs = addLogEntry(
+                nextState,
+                'call',
+                `🔔 Викликано: ${calledNames.join(' vs ')}. Натисніть «Наступне завдання ➔», щоб показати приклад.`
+            );
+
+            pushRoomState(nextState);
+        }
+
+        // КРОК 2: Вчитель натискає "Наступне завдання ➔" — завдання з'являється для викликаних учнів
+        function showNextQuestion() {
+            if (!roomState.activeGirlId && !roomState.activeBoyId) {
+                const btn = document.getElementById('next-question-btn');
+                btn.classList.add('animate-shake');
+                setTimeout(() => btn.classList.remove('animate-shake'), 450);
+                return;
+            }
+            if (roomState.status === 'active') return;
+            if (roomState.questionIndex >= QUESTIONS_BANK.length - 1) return;
+
+            let nextState = JSON.parse(JSON.stringify(roomState));
+            nextState.questionIndex += 1;
+            const qObj = QUESTIONS_BANK[nextState.questionIndex];
+            nextState.shuffledOptions = shuffleArray(qObj.options);
+            nextState.status = 'active';
+            nextState.questionShown = true;
+            nextState.roundStartTime = Date.now();
+            nextState.lastAnswerResult = null;
+
+            nextState.logs = addLogEntry(
+                nextState,
+                'info',
+                `📝 Завдання #${nextState.questionIndex + 1} відкрито для викликаних учнів!`
+            );
+
+            pushRoomState(nextState);
+        }
+
+        function hostResetGame() {
+            stopConfetti();
+            document.getElementById('end-modal').classList.add('hidden');
+            if (myRole !== 'host') return;
+
+            selectedGirlId = null;
+            selectedBoyId = null;
+            updateSelectedDuelistsUI();
+
+            const resetPlayers = {};
+            Object.values(roomState.players || {}).forEach(p => {
+                resetPlayers[p.id] = { ...p, calls: 0, score: 0 };
+            });
+
+            const freshState = {
+                code: myRoomCode,
+                status: 'waiting',
+                questionIndex: -1,
+                questionShown: false,
+                shuffledOptions: [],
+                girlsScore: 0,
+                boysScore: 0,
+                girlsTime: 0,
+                boysTime: 0,
+                ropePosition: 0,
+                activeGirlId: null,
+                activeBoyId: null,
+                roundStartTime: 0,
+                lastAnswerResult: null,
+                players: resetPlayers,
+                logs: [{ id: Date.now(), time: getNowTime(), type: 'info', text: 'Гру розпочато заново! Спочатку викличте учнів, тоді натисніть «Наступне завдання».' }]
+            };
+            pushRoomState(freshState);
+        }
+
+        function startHostTimers() {
+            clearInterval(hostTimerInterval);
+            hostTimerInterval = setInterval(() => {
+                if (myRole === 'host' && roomState.status === 'active' && roomState.questionShown) {
+                    let nextState = JSON.parse(JSON.stringify(roomState));
+                    nextState.girlsTime += 1;
+                    nextState.boysTime += 1;
+                    pushRoomState(nextState);
+                }
+            }, 1000);
+        }
+
+        function copyInviteLink() {
+            const url = new URL(window.location.href);
+            url.searchParams.set('room', myRoomCode);
+            const tempInput = document.createElement('input');
+            tempInput.value = url.toString();
+            document.body.appendChild(tempInput);
+            tempInput.select();
+            document.execCommand('copy');
+            document.body.removeChild(tempInput);
+
+            const logs = addLogEntry(roomState, 'info', `📋 Посилання для учнів (кімната #${myRoomCode}) скопійовано в буфер обміну!`);
+            pushRoomState({ ...roomState, logs });
+        }
+
+        // Оновлення інтерфейсу
+        function handleRoomStateUpdated(state) {
+            if (myRole === 'host') {
+                renderHostUI(state);
+            } else if (myRole === 'student') {
+                renderStudentUI(state);
+            }
+
+            if (state.status === 'finished') {
+                showEndModal(state);
+            } else {
+                document.getElementById('end-modal').classList.add('hidden');
+            }
+        }
+
+        function renderHostUI(state) {
+            document.getElementById('host-girls-score').textContent = state.girlsScore;
+            document.getElementById('host-boys-score').textContent = state.boysScore;
+            document.getElementById('host-girls-timer').textContent = formatTime(state.girlsTime);
+            document.getElementById('host-boys-timer').textContent = formatTime(state.boysTime);
+            const displayQNum = state.questionIndex >= 0 ? state.questionIndex + 1 : 0;
+            document.getElementById('host-q-counter').textContent = `${displayQNum} / ${QUESTIONS_BANK.length}`;
+
+            const statusEl = document.getElementById('host-round-status');
+            const callBtn = document.getElementById('call-duelists-btn');
+            const nextBtn = document.getElementById('next-question-btn');
+            const qLevelEl = document.getElementById('host-q-level');
+            const qTextEl = document.getElementById('host-q-text');
+            const previewContainer = document.getElementById('host-options-preview');
+
+            if (state.questionIndex >= 0 && QUESTIONS_BANK[state.questionIndex]) {
+                const qObj = QUESTIONS_BANK[state.questionIndex];
+                qLevelEl.textContent = qObj.level;
+                qTextEl.innerHTML = qObj.q;
+
+                previewContainer.innerHTML = '';
+                const letters = ['А', 'Б', 'В', 'Г'];
+                (state.shuffledOptions || qObj.options).forEach((opt, i) => {
+                    const div = document.createElement('div');
+                    let style = 'bg-white/90 border-slate-200 text-slate-700';
+                    if (state.status === 'answered' || state.status === 'finished') {
+                        if (opt === qObj.correct) {
+                            style = 'bg-emerald-500 border-emerald-600 text-white shadow-md';
+                        } else if (state.lastAnswerResult && opt === state.lastAnswerResult.chosenOption) {
+                            style = 'bg-rose-500 border-rose-600 text-white';
+                        } else {
+                            style = 'bg-white/50 border-slate-200 text-slate-400';
+                        }
+                    }
+                    div.className = `border-2 rounded-xl px-3 py-2 font-display font-bold text-sm sm:text-base flex items-center gap-2 ${style}`;
+                    div.innerHTML = `<span class="opacity-75 text-xs">${letters[i]}.</span> <span>${opt}</span>`;
+                    previewContainer.appendChild(div);
+                });
+            } else {
+                qLevelEl.textContent = 'Завдання ще не відкрито';
+                qTextEl.innerHTML = '—';
+                previewContainer.innerHTML = '';
+            }
+
+            if (state.status === 'waiting') {
+                statusEl.textContent = '⏸ Крок 1: оберіть учнів та натисніть «Викликати учнів»';
+                statusEl.className = 'text-xs font-extrabold text-amber-600';
+                callBtn.disabled = false;
+                nextBtn.disabled = true;
+            } else if (state.status === 'called') {
+                statusEl.textContent = '🔔 Учнів викликано! Крок 2: натисніть «Наступне завдання ➔»';
+                statusEl.className = 'text-xs font-extrabold text-indigo-600';
+                callBtn.disabled = false;
+                nextBtn.disabled = false;
+            } else if (state.status === 'active') {
+                statusEl.textContent = '🟢 ЗАВДАННЯ ВІДКРИТО! Викликані учні відповідають...';
+                statusEl.className = 'text-xs font-extrabold text-emerald-600 animate-pulse';
+                callBtn.disabled = true;
+                nextBtn.disabled = true;
+            } else if (state.status === 'answered') {
+                const res = state.lastAnswerResult;
+                statusEl.innerHTML = res.isCorrect
+                    ? `✅ ${res.playerName} відповів(ла) правильно! Викличте наступну пару або відкрийте завдання`
+                    : `❌ Помилка (${res.playerName}). Правильно: ${res.correctOption}`;
+                statusEl.className = res.isCorrect ? 'text-xs font-extrabold text-emerald-600' : 'text-xs font-extrabold text-rose-600';
+                callBtn.disabled = false;
+                nextBtn.disabled = !(state.activeGirlId || state.activeBoyId);
+            }
+
+            const ropeEl = document.getElementById('host-rope-assembly');
+            ropeEl.style.transform = `translateX(${state.ropePosition * 4.5}%)`;
+
+            renderHostPlayersLists();
+            renderHostLogs();
+        }
+
+        function renderHostPlayersLists() {
+            const players = Object.values(roomState.players || {});
+            const girls = players.filter(p => p.team === 'girls');
+            const boys = players.filter(p => p.team === 'boys');
+
+            document.getElementById('girls-count').textContent = girls.length;
+            document.getElementById('boys-count').textContent = boys.length;
+
+            renderTeamColumn('host-girls-list', girls, 'girls', selectedGirlId, roomState.activeGirlId);
+            renderTeamColumn('host-boys-list', boys, 'boys', selectedBoyId, roomState.activeBoyId);
+        }
+
+        function renderTeamColumn(containerId, list, team, selectedId, activeId) {
+            const container = document.getElementById(containerId);
+            if (list.length === 0) {
+                container.innerHTML = `<div class="text-center text-slate-400 text-xs font-bold py-6">Очікуємо підключення учнів...</div>`;
+                return;
+            }
+
+            container.innerHTML = '';
+            list.forEach(player => {
+                const isSelected = (player.id === selectedId);
+                const isActiveNow = ((roomState.status === 'called' || roomState.status === 'active') && player.id === activeId);
+
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.onclick = () => selectDuelist(team, player.id);
+
+                let cardStyle = 'bg-slate-50 hover:bg-slate-100 border-slate-200 text-slate-800';
+                if (isActiveNow) {
+                    cardStyle = team === 'girls'
+                        ? 'bg-pink-500 border-pink-600 text-white ring-2 ring-pink-300'
+                        : 'bg-sky-600 border-sky-700 text-white ring-2 ring-sky-300';
+                } else if (isSelected) {
+                    cardStyle = team === 'girls'
+                        ? 'bg-pink-100 border-pink-500 text-pink-900 shadow-sm'
+                        : 'bg-sky-100 border-sky-500 text-sky-900 shadow-sm';
+                }
+
+                btn.className = `w-full p-2.5 rounded-2xl border-2 flex items-center justify-between transition text-left cursor-pointer ${cardStyle}`;
+                btn.innerHTML = `
+                    <div class="flex items-center gap-2 min-w-0">
+                        <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 shrink-0"></span>
+                        <span class="font-bold text-sm truncate">${player.name}</span>
+                    </div>
+                    <div class="flex items-center gap-1.5 shrink-0">
+                        ${isActiveNow ? '<span class="text-[10px] bg-white/25 px-1.5 py-0.5 rounded font-black">ВИКЛИКАНО</span>' : ''}
+                        ${isSelected && !isActiveNow ? '<span class="text-[10px] bg-amber-400 text-slate-900 px-1.5 py-0.5 rounded font-black">ОБРАНО</span>' : ''}
+                        <span title="Скільки разів викликали" class="text-[11px] font-mono font-extrabold px-2 py-0.5 rounded-lg bg-black/10">
+                            ${player.calls || 0}×
+                        </span>
+                    </div>
+                `;
+                container.appendChild(btn);
+            });
+        }
+
+        function renderHostLogs() {
+            const container = document.getElementById('host-activity-log');
+            const logs = roomState.logs || [];
+            if (logs.length === 0) return;
+
+            container.innerHTML = '';
+            logs.forEach(item => {
+                const row = document.createElement('div');
+                let colorClass = 'bg-slate-50 text-slate-700 border-slate-200';
+                if (item.type === 'violation') colorClass = 'bg-rose-50 text-rose-800 border-rose-300 font-extrabold';
+                else if (item.type === 'correct') colorClass = 'bg-emerald-50 text-emerald-800 border-emerald-200';
+                else if (item.type === 'wrong') colorClass = 'bg-amber-50 text-amber-800 border-amber-200';
+                else if (item.type === 'call') colorClass = 'bg-indigo-50 text-indigo-800 border-indigo-200';
+
+                row.className = `px-3 py-1.5 rounded-xl border flex items-start justify-between gap-2 ${colorClass}`;
+                row.innerHTML = `
+                    <span>${item.text}</span>
+                    <span class="text-[10px] font-mono opacity-60 shrink-0">${item.time}</span>
+                `;
+                container.appendChild(row);
+            });
+        }
+
+        // ЕКРАН УЧНЯ: завдання з'являється ТІЛЬКИ після виклику та натискання "Наступне завдання"
+        function renderStudentUI(state) {
+            const myTeamScore = myTeam === 'girls' ? state.girlsScore : state.boysScore;
+            const oppTeamScore = myTeam === 'girls' ? state.boysScore : state.girlsScore;
+            const myTeamTime = myTeam === 'girls' ? state.girlsTime : state.boysTime;
+
+            document.getElementById('student-score-display').textContent = `${myTeamScore} : ${oppTeamScore}`;
+            document.getElementById('student-timer-display').textContent = formatTime(myTeamTime);
+            const displayQNum = state.questionIndex >= 0 ? state.questionIndex + 1 : 0;
+            document.getElementById('student-q-counter').textContent = `${displayQNum} / ${QUESTIONS_BANK.length}`;
+
+            document.getElementById('student-rope-assembly').style.transform = `translateX(${state.ropePosition * 4.5}%)`;
+            const ropeStatus = document.getElementById('student-rope-status');
+            if (state.ropePosition === 0) ropeStatus.textContent = 'Канат по центру';
+            else if ((myTeam === 'girls' && state.ropePosition < 0) || (myTeam === 'boys' && state.ropePosition > 0)) {
+                ropeStatus.textContent = `🔥 Ваша команда тягне (+${Math.abs(state.ropePosition)})`;
+            } else {
+                ropeStatus.textContent = `⚠️ Суперники тягнуть (-${Math.abs(state.ropePosition)})`;
+            }
+
+            const isCalledDuelist = (state.activeGirlId === myPlayerId || state.activeBoyId === myPlayerId);
+            const canSeeQuestion = (state.status === 'active') && state.questionShown && isCalledDuelist && state.questionIndex >= 0;
+
+            const turnBanner = document.getElementById('student-turn-banner');
+            const questionCard = document.getElementById('student-question-card');
+            const feedbackBox = document.getElementById('student-round-feedback');
+            const grid = document.getElementById('student-options-grid');
+
+            const callKey = `${state.questionIndex}_${state.status}_${state.activeGirlId}_${state.activeBoyId}`;
+            if (isCalledDuelist && (state.status === 'called' || state.status === 'active') && lastAnnouncedCallKey !== callKey) {
+                lastAnnouncedCallKey = callKey;
+                playCallChime();
+            }
+
+            const players = state.players || {};
+            const girlCalledName = state.activeGirlId && players[state.activeGirlId] ? players[state.activeGirlId].name : null;
+            const boyCalledName = state.activeBoyId && players[state.activeBoyId] ? players[state.activeBoyId].name : null;
+            const pairText = [girlCalledName, boyCalledName].filter(Boolean).join(' та ');
+
+            feedbackBox.classList.add('hidden');
+
+            if (canSeeQuestion) {
+                const qObj = QUESTIONS_BANK[state.questionIndex];
+                turnBanner.className = 'rounded-2xl p-3.5 text-center font-display font-black text-base sm:text-lg shadow-md border-2 bg-emerald-500 border-emerald-600 text-white animate-pop-in';
+                turnBanner.textContent = '🔥 ТЕБЕ ВИКЛИКАНО! Обирай правильну відповідь!';
+
+                questionCard.classList.remove('hidden');
+                document.getElementById('student-q-text').innerHTML = qObj.q;
+
+                grid.classList.remove('hidden');
+                grid.className = 'grid grid-cols-1 sm:grid-cols-2 gap-3 animate-pop-in';
+                grid.innerHTML = '';
+
+                const letters = ['А', 'Б', 'В', 'Г'];
+                const options = state.shuffledOptions || qObj.options;
+
+                options.forEach((opt, idx) => {
+                    const btn = document.createElement('button');
+                    btn.type = 'button';
+                    const btnStyle = myTeam === 'girls'
+                        ? 'bg-white hover:bg-pink-100 border-pink-400 text-slate-800 shadow-md cursor-pointer'
+                        : 'bg-white hover:bg-sky-100 border-sky-400 text-slate-800 shadow-md cursor-pointer';
+
+                    btn.className = `game-btn p-4 rounded-2xl border-2 font-display font-extrabold text-base sm:text-xl flex items-center gap-3 text-left ${btnStyle}`;
+                    btn.innerHTML = `
+                        <span class="w-8 h-8 rounded-xl bg-black/5 flex items-center justify-center text-sm shrink-0">${letters[idx]}</span>
+                        <span>${opt}</span>
+                    `;
+                    btn.onclick = () => {
+                        sendPlayerAction({
+                            type: 'ANSWER',
+                            playerId: myPlayerId,
+                            name: myPlayerName,
+                            team: myTeam,
+                            chosenOption: opt
+                        });
+                    };
+                    grid.appendChild(btn);
+                });
+                return;
+            }
+
+            // Якщо завдання не відкрите для цього учня — ховаємо картку прикладу та кнопки
+            questionCard.classList.add('hidden');
+            grid.classList.add('hidden');
+            grid.innerHTML = '';
+
+            if (state.status === 'waiting') {
+                turnBanner.className = 'rounded-2xl p-4 text-center font-display font-extrabold text-sm sm:text-base shadow-sm border-2 bg-amber-50 border-amber-300 text-amber-800';
+                turnBanner.textContent = '⏳ Очікуємо, кого викличе вчитель...';
+            } else if (state.status === 'called') {
+                if (isCalledDuelist) {
+                    turnBanner.className = 'rounded-2xl p-4 text-center font-display font-black text-base sm:text-lg shadow-md border-2 bg-indigo-600 border-indigo-700 text-white';
+                    turnBanner.textContent = '🔔 Тебе викликано! Чекаємо, поки вчитель натисне «Наступне завдання»...';
+                } else {
+                    turnBanner.className = 'rounded-2xl p-4 text-center font-display font-bold text-sm sm:text-base shadow-sm border-2 bg-slate-100 border-slate-300 text-slate-600';
+                    turnBanner.textContent = pairText
+                        ? `🔔 Вчитель викликав: ${pairText}. Очікуємо наступного завдання...`
+                        : '🔔 Вчитель готує наступний виклик...';
+                }
+            } else if (state.status === 'active') {
+                turnBanner.className = 'rounded-2xl p-4 text-center font-display font-bold text-sm sm:text-base shadow-sm border-2 bg-slate-100 border-slate-300 text-slate-600';
+                turnBanner.textContent = pairText
+                    ? `🔒 Зараз відповідає: ${pairText}. Завдання видно лише викликаним учням.`
+                    : '🔒 Раунд триває. Очікуй наступного виклику!';
+            } else if (state.status === 'answered' || state.status === 'finished') {
+                turnBanner.className = 'rounded-2xl p-3.5 text-center font-display font-bold text-xs sm:text-sm border bg-slate-100 border-slate-200 text-slate-600';
+                turnBanner.textContent = 'Раунд завершено. Очікуємо виклику наступної пари та нового завдання...';
+
+                if (state.lastAnswerResult) {
+                    const res = state.lastAnswerResult;
+                    feedbackBox.classList.remove('hidden');
+                    if (res.isCorrect && res.team === myTeam) {
+                        feedbackBox.className = 'mt-3 rounded-2xl p-3.5 text-center font-bold text-sm sm:text-base shadow-sm border-2 bg-emerald-100 border-emerald-400 text-emerald-900 animate-pop-in';
+                        feedbackBox.innerHTML = `🎉 Твоя команда здобула <strong>+1 бал</strong>! Правильна відповідь: <strong>${res.correctOption}</strong>`;
+                    } else if (res.isCorrect && res.team !== myTeam) {
+                        feedbackBox.className = 'mt-3 rounded-2xl p-3.5 text-center font-bold text-sm sm:text-base shadow-sm border-2 bg-amber-100 border-amber-400 text-amber-900 animate-pop-in';
+                        feedbackBox.innerHTML = `⚡ Суперники відповіли правильно. Правильна відповідь: <strong>${res.correctOption}</strong>`;
+                    } else {
+                        feedbackBox.className = 'mt-3 rounded-2xl p-3.5 text-center font-bold text-sm sm:text-base shadow-sm border-2 bg-rose-100 border-rose-400 text-rose-900 animate-pop-in';
+                        feedbackBox.innerHTML = `❌ Допущено помилку! Правильна відповідь: <strong>${res.correctOption}</strong>`;
+                    }
+                }
+            }
+        }
+
+        function showEndModal(state) {
+            const modal = document.getElementById('end-modal');
+            if (!modal.classList.contains('hidden')) return;
+
+            startConfetti();
+            modal.classList.remove('hidden');
+
+            const title = document.getElementById('end-winner-title');
+            const sub = document.getElementById('end-winner-subtitle');
+            const trophy = document.getElementById('end-trophy');
+
+            if (state.ropePosition <= -WIN_THRESHOLD || state.girlsScore > state.boysScore) {
+                trophy.textContent = '🏆👧';
+                title.textContent = 'Перемогла команда «Дівчата»!';
+                title.className = 'font-display text-3xl sm:text-4xl font-black text-pink-600 mb-1';
+                sub.textContent = 'Блискуче знання множення одночлена на многочлен!';
+            } else if (state.ropePosition >= WIN_THRESHOLD || state.boysScore > state.girlsScore) {
+                trophy.textContent = '🏆👦';
+                title.textContent = 'Перемогла команда «Хлопці»!';
+                title.className = 'font-display text-3xl sm:text-4xl font-black text-sky-600 mb-1';
+                sub.textContent = 'Потужна командна перемога та точність обчислень!';
+            } else {
+                trophy.textContent = '🤝🎉';
+                title.textContent = 'Бойова нічия!';
+                title.className = 'font-display text-3xl sm:text-4xl font-black text-indigo-700 mb-1';
+                sub.textContent = 'Обидві команди показали рівний результат!';
+            }
+
+            document.getElementById('end-girls-total').textContent = `${state.girlsScore} балів`;
+            document.getElementById('end-girls-time').textContent = formatTime(state.girlsTime);
+            document.getElementById('end-boys-total').textContent = `${state.boysScore} балів`;
+            document.getElementById('end-boys-time').textContent = formatTime(state.boysTime);
+
+            const lb = document.getElementById('end-players-leaderboard');
+            const players = Object.values(state.players || {}).sort((a, b) => (b.score || 0) - (a.score || 0));
+            lb.innerHTML = '';
+            if (players.length === 0) {
+                lb.innerHTML = '<div class="text-slate-400 text-xs">Немає зареєстрованих гравців.</div>';
+            } else {
+                players.forEach((p, idx) => {
+                    const badge = p.team === 'girls'
+                        ? '<span class="text-pink-600">👧 Дівчата</span>'
+                        : '<span class="text-sky-600">👦 Хлопці</span>';
+                    const row = document.createElement('div');
+                    row.className = 'flex items-center justify-between bg-white px-3 py-1.5 rounded-xl border border-slate-200';
+                    row.innerHTML = `
+                        <span>${idx + 1}. ${p.name} (${badge})</span>
+                        <span class="font-display font-black text-indigo-700">+${p.score || 0} б.</span>
+                    `;
+                    lb.appendChild(row);
+                });
+            }
+
+            document.getElementById('end-host-controls').style.display = (myRole === 'host') ? 'flex' : 'none';
+        }
+
+        function backToLobby() {
+            stopConfetti();
+            clearInterval(hostTimerInterval);
+            document.getElementById('end-modal').classList.add('hidden');
+            document.getElementById('host-screen').classList.add('hidden');
+            document.getElementById('student-screen').classList.add('hidden');
+            document.getElementById('lobby-screen').classList.remove('hidden');
+        }
+
+        function openSimulatorModal() {
+            document.getElementById('sim-room-code').textContent = `#${myRoomCode}`;
+            document.getElementById('simulator-modal').classList.remove('hidden');
+        }
+
+        function closeSimulatorModal() {
+            document.getElementById('simulator-modal').classList.add('hidden');
+        }
+
+        function addSimulatedClass() {
+            const sampleGirls = ['Олена К.', 'Софія М.', 'Дарина В.', 'Анна П.'];
+            const sampleBoys = ['Максим Т.', 'Артем С.', 'Дмитро Л.', 'Богдан Р.'];
+
+            sampleGirls.forEach((name, i) => {
+                processActionOnHost({ type: 'JOIN', playerId: `sim_g_${i}`, name, team: 'girls' });
+            });
+            sampleBoys.forEach((name, i) => {
+                processActionOnHost({ type: 'JOIN', playerId: `sim_b_${i}`, name, team: 'boys' });
+            });
+            closeSimulatorModal();
+        }
+
+        function simulateDuelistAnswer() {
+            if (roomState.status !== 'active' || !roomState.questionShown || roomState.questionIndex < 0) return;
+            const activeIds = [roomState.activeGirlId, roomState.activeBoyId].filter(Boolean);
+            if (activeIds.length === 0) return;
+
+            const chosenId = activeIds[Math.floor(Math.random() * activeIds.length)];
+            const player = roomState.players[chosenId];
+            if (!player) return;
+
+            const qObj = QUESTIONS_BANK[roomState.questionIndex];
+            const isRight = Math.random() < 0.75;
+            const wrongOpts = qObj.options.filter(o => o !== qObj.correct);
+            const chosenOpt = isRight ? qObj.correct : wrongOpts[0];
+
+            processActionOnHost({
+                type: 'ANSWER',
+                playerId: player.id,
+                name: player.name,
+                team: player.team,
+                chosenOption: chosenOpt
+            });
+            closeSimulatorModal();
+        }
+
+        function simulateCheatingAttempt() {
+            const players = Object.values(roomState.players || {});
+            const inactive = players.filter(p => p.id !== roomState.activeGirlId && p.id !== roomState.activeBoyId);
+            if (inactive.length === 0) return;
+            const offender = inactive[Math.floor(Math.random() * inactive.length)];
+            processActionOnHost({
+                type: 'VIOLATION',
+                playerId: offender.id,
+                name: offender.name,
+                team: offender.team,
+                reason: 'намагався натиснути відповідь поза своєю чергою!'
+            });
+            closeSimulatorModal();
+        }
+
+        let confettiId = null;
+        function startConfetti() {
+            const canvas = document.getElementById('confetti-canvas');
+            const ctx = canvas.getContext('2d');
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+            const colors = ['#ec4899', '#0ea5e9', '#f59e0b', '#10b981', '#8b5cf6'];
+            const pieces = Array.from({ length: 120 }, () => ({
+                x: Math.random() * canvas.width,
+                y: Math.random() * canvas.height - canvas.height,
+                r: Math.random() * 6 + 4,
+                d: Math.random() * 100,
+                color: colors[Math.floor(Math.random() * colors.length)],
+                tilt: 0,
+                inc: Math.random() * 0.07 + 0.05
+            }));
+
+            function frame() {
+                ctx.clearRect(0, 0, canvas.width, canvas.height);
+                pieces.forEach((p, i) => {
+                    p.tilt += p.inc;
+                    p.y += (Math.cos(p.d) + 3 + p.r / 2) * 0.85;
+                    p.x += Math.sin(p.d);
+                    if (p.y > canvas.height) pieces[i] = { ...p, x: Math.random() * canvas.width, y: -10 };
+                    ctx.beginPath();
+                    ctx.lineWidth = p.r;
+                    ctx.strokeStyle = p.color;
+                    ctx.moveTo(p.x + Math.sin(p.tilt) * 12, p.y);
+                    ctx.lineTo(p.x, p.y + p.r);
+                    ctx.stroke();
+                });
+                confettiId = requestAnimationFrame(frame);
+            }
+            frame();
+        }
+
+        function stopConfetti() {
+            if (confettiId) cancelAnimationFrame(confettiId);
+            const canvas = document.getElementById('confetti-canvas');
+            canvas.getContext('2d').clearRect(0, 0, canvas.width, canvas.height);
+        }
+
+        window.onload = function () {
+            setupRealtimeTransport();
+            const params = new URLSearchParams(window.location.search);
+            const roomParam = params.get('room');
+            if (roomParam) {
+                document.getElementById('join-room-code').value = roomParam;
+            }
+        };
+    </script>
+</body>
+</html>
