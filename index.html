@@ -62,6 +62,23 @@
             -webkit-tap-highlight-color: transparent;
         }
 
+        /* Повноекранна заставка з 111.jpg */
+        #splash-screen {
+            background-color: #0f172a;
+            transition: opacity 0.4s ease, visibility 0.4s ease;
+        }
+        #splash-screen.splash-hidden {
+            opacity: 0;
+            visibility: hidden;
+            pointer-events: none;
+        }
+        .splash-bg-img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            object-position: center;
+        }
+
         sup {
             font-size: 0.68em;
             line-height: 0;
@@ -111,6 +128,26 @@
 <body class="min-h-screen flex flex-col text-slate-800">
 
     <!-- ===================================================================== -->
+    <!-- 0. ЗАСТАВКА З КАРТИНКОЮ 111.jpg                                      -->
+    <!-- ===================================================================== -->
+    <div id="splash-screen" class="fixed inset-0 z-50 flex flex-col items-center justify-between p-4 sm:p-8">
+        <img src="111.jpg" alt="Заставка гри Математичний батл" class="splash-bg-img absolute inset-0 z-0">
+        <div class="absolute inset-0 z-10 bg-gradient-to-t from-slate-950/80 via-slate-950/25 to-slate-950/40"></div>
+
+        <div class="relative z-20 w-full max-w-4xl flex justify-end">
+            <button type="button" onclick="toggleSound()" class="sound-btn game-btn bg-white/90 hover:bg-white text-slate-800 font-bold px-4 py-2 rounded-full shadow-lg text-sm cursor-pointer">
+                <span class="sound-icon">🔊</span>
+            </button>
+        </div>
+
+        <div class="relative z-20 flex flex-col items-center text-center mb-4 sm:mb-8">
+            <button type="button" onclick="dismissSplash()" class="game-btn bg-gradient-to-r from-amber-400 via-orange-500 to-rose-500 hover:from-amber-500 hover:to-rose-600 text-white font-display font-black text-xl sm:text-2xl px-10 py-4 rounded-full shadow-2xl border-4 border-white/80 cursor-pointer animate-pop-in">
+                ▶ Почати гру
+            </button>
+        </div>
+    </div>
+
+    <!-- ===================================================================== -->
     <!-- CONFIGURATION: Конфігурація Firebase                                  -->
     <!-- ===================================================================== -->
     <script>
@@ -140,6 +177,9 @@
             </div>
 
             <div class="flex items-center gap-2">
+                <button type="button" onclick="openSplash()" class="game-btn flex items-center gap-1.5 bg-white hover:bg-amber-50 text-amber-800 font-extrabold text-xs sm:text-sm px-4 py-2 rounded-full shadow-sm border border-amber-200 cursor-pointer">
+                    <span>🖼️</span> Заставка
+                </button>
                 <button onclick="openFirebaseModal()" class="game-btn flex items-center gap-2 bg-white hover:bg-indigo-50 text-indigo-700 font-extrabold text-xs sm:text-sm px-4 py-2 rounded-full shadow-sm border border-indigo-200 cursor-pointer">
                     <span>🔥</span> Налаштувати Firebase (Онлайн-клас)
                 </button>
@@ -685,6 +725,19 @@
         ];
 
         const WIN_THRESHOLD = 5;
+
+        // Керування заставкою 111.jpg
+        function dismissSplash() {
+            initAudio();
+            playTone(659.25, 'triangle', 0.16, 0, 0.16);
+            const splash = document.getElementById('splash-screen');
+            if (splash) splash.classList.add('splash-hidden');
+        }
+
+        function openSplash() {
+            const splash = document.getElementById('splash-screen');
+            if (splash) splash.classList.remove('splash-hidden');
+        }
 
         // Звуковий рушій
         let soundEnabled = true;
@@ -1944,6 +1997,7 @@
             }
             if (isStudentLink) {
                 applyStudentOnlyLobbyMode(true);
+                dismissSplash();
             }
         };
     </script>
