@@ -133,7 +133,7 @@
     <!-- ===================================================================== -->
     <div id="lobby-screen" class="flex-1 flex flex-col justify-between max-w-6xl mx-auto w-full px-4 py-5 sm:py-8">
         
-        <div class="flex flex-wrap items-center justify-between gap-3">
+        <div id="lobby-top-bar" class="flex flex-wrap items-center justify-between gap-3">
             <div id="sync-status-badge" class="inline-flex items-center gap-2 bg-white px-4 py-2 rounded-full shadow-sm border border-slate-200 text-xs sm:text-sm font-extrabold text-slate-700">
                 <span id="sync-dot" class="w-2.5 h-2.5 rounded-full bg-amber-500"></span>
                 <span id="sync-status-text">Режим: Локальна мережа / Вкладки (без Firebase)</span>
@@ -187,10 +187,10 @@
             </div>
         </div>
 
-        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div id="lobby-roles-grid" class="grid grid-cols-1 lg:grid-cols-2 gap-6">
             
             <!-- Вхід для ВЧИТЕЛЯ -->
-            <div class="bg-white rounded-3xl p-6 sm:p-8 shadow-xl border-2 border-indigo-100 flex flex-col justify-between">
+            <div id="host-entry-card" class="bg-white rounded-3xl p-6 sm:p-8 shadow-xl border-2 border-indigo-100 flex flex-col justify-between">
                 <div>
                     <div class="flex items-center gap-3 mb-3">
                         <div class="w-12 h-12 rounded-2xl bg-indigo-100 text-indigo-700 flex items-center justify-center text-2xl">
@@ -214,7 +214,7 @@
             </div>
 
             <!-- Вхід для УЧНЯ -->
-            <div class="bg-white rounded-3xl p-6 sm:p-8 shadow-xl border-2 border-emerald-100 flex flex-col justify-between">
+            <div id="student-entry-card" class="bg-white rounded-3xl p-6 sm:p-8 shadow-xl border-2 border-emerald-100 flex flex-col justify-between">
                 <div>
                     <div class="flex items-center gap-3 mb-4">
                         <div class="w-12 h-12 rounded-2xl bg-emerald-100 text-emerald-700 flex items-center justify-center text-2xl">
@@ -262,8 +262,13 @@
 
         </div>
 
-        <footer class="text-center text-xs text-slate-400 font-bold mt-6">
-            Перед початком раунду учні бачать лише екран очікування — завдання з’являється після виклику та натискання «Наступне завдання».
+        <footer class="text-center text-xs text-slate-400 font-bold mt-6 space-y-2">
+            <div>Перед початком раунду учні бачать лише екран очікування — завдання з’являється після виклику та натискання «Наступне завдання».</div>
+            <div>
+                <button id="switch-to-host-btn" type="button" onclick="applyStudentOnlyLobbyMode(false)" class="hidden text-slate-400 hover:text-indigo-600 underline text-xs font-bold cursor-pointer">
+                    Показати панель вчителя
+                </button>
+            </div>
         </footer>
     </div>
 
@@ -800,6 +805,31 @@
         function clearFirebaseConfig() {
             localStorage.removeItem('math_battle_firebase_cfg');
             location.reload();
+        }
+
+        let isStudentOnlyMode = false;
+
+        function applyStudentOnlyLobbyMode(enable) {
+            isStudentOnlyMode = Boolean(enable);
+            const topBar = document.getElementById('lobby-top-bar');
+            const hostCard = document.getElementById('host-entry-card');
+            const studentCard = document.getElementById('student-entry-card');
+            const grid = document.getElementById('lobby-roles-grid');
+            const switchBtn = document.getElementById('switch-to-host-btn');
+
+            if (isStudentOnlyMode) {
+                if (topBar) topBar.classList.add('hidden');
+                if (hostCard) hostCard.classList.add('hidden');
+                if (grid) grid.className = 'grid grid-cols-1 max-w-xl mx-auto w-full';
+                if (studentCard) studentCard.className = 'bg-white rounded-3xl p-6 sm:p-8 shadow-xl border-2 border-emerald-100 flex flex-col justify-between w-full';
+                if (switchBtn) switchBtn.classList.remove('hidden');
+            } else {
+                if (topBar) topBar.classList.remove('hidden');
+                if (hostCard) hostCard.classList.remove('hidden');
+                if (grid) grid.className = 'grid grid-cols-1 lg:grid-cols-2 gap-6';
+                if (studentCard) studentCard.className = 'bg-white rounded-3xl p-6 sm:p-8 shadow-xl border-2 border-emerald-100 flex flex-col justify-between';
+                if (switchBtn) switchBtn.classList.add('hidden');
+            }
         }
 
         // Стан кімнати
@@ -1420,6 +1450,7 @@
         function copyInviteLink() {
             const url = new URL(window.location.href);
             url.searchParams.set('room', myRoomCode);
+            url.searchParams.set('role', 'student');
             const tempInput = document.createElement('input');
             tempInput.value = url.toString();
             document.body.appendChild(tempInput);
@@ -1796,6 +1827,7 @@
             document.getElementById('host-screen').classList.add('hidden');
             document.getElementById('student-screen').classList.add('hidden');
             document.getElementById('lobby-screen').classList.remove('hidden');
+            applyStudentOnlyLobbyMode(isStudentOnlyMode);
         }
 
         function openSimulatorModal() {
@@ -1905,8 +1937,13 @@
             setupRealtimeTransport();
             const params = new URLSearchParams(window.location.search);
             const roomParam = params.get('room');
+            const isStudentLink = params.get('role') === 'student' || params.get('student') === '1' || Boolean(roomParam);
+
             if (roomParam) {
                 document.getElementById('join-room-code').value = roomParam;
+            }
+            if (isStudentLink) {
+                applyStudentOnlyLobbyMode(true);
             }
         };
     </script>
