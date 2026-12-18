@@ -1534,6 +1534,30 @@ function getActiveQuestionsList(state) {
     }
     return typeof QUESTIONS_BANK !== 'undefined' ? QUESTIONS_BANK : [];
 }
+function getTeamCfg(teamKey, state) {
+    const cfgMap = (state && state.teamsConfig)
+        || (typeof teamsConfig !== 'undefined' ? teamsConfig : null)
+        || {};
+
+    const raw = cfgMap[teamKey] || {};
+    const fallbackName = teamKey === 'boys' ? 'Хлопці' : 'Дівчата';
+    const fallbackColor = teamKey === 'boys' ? 'blue' : 'pink';
+    const colorKey = raw.color || fallbackColor;
+
+    const themes = (typeof TEAM_COLOR_THEMES !== 'undefined' && TEAM_COLOR_THEMES) ? TEAM_COLOR_THEMES : {};
+    const theme = raw.theme || themes[colorKey] || themes[fallbackColor] || {
+        badgeBg: teamKey === 'boys' ? 'bg-blue-600' : 'bg-pink-600',
+        softTint: teamKey === 'boys' ? 'to-sky-100' : 'from-pink-100',
+        hex: teamKey === 'boys' ? '#2563eb' : '#db2777'
+    };
+
+    return {
+        name: raw.name || fallbackName,
+        color: colorKey,
+        theme
+    };
+}
+        
         // Оновлення інтерфейсу
         function handleRoomStateUpdated(state) {
             if (myRole === 'host') {
@@ -1707,6 +1731,7 @@ function getActiveQuestionsList(state) {
                 container.appendChild(row);
             });
         }
+        
 
         // ЕКРАН УЧНЯ: завдання з'являється ТІЛЬКИ після виклику та натискання "Наступне завдання"
         function renderStudentUI(state) {
