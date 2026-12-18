@@ -1835,14 +1835,14 @@ if (isCalledDuelist && (state.status === 'called' || state.status === 'active') 
                 document.getElementById('student-q-text').innerHTML = qObj.q || '';
 
                 const stImgWrap = document.getElementById('student-q-image-wrap');
-                const stImgEl = document.getElementById('student-q-image');
-                if (qObj.image) {
-                    stImgEl.src = qObj.image;
-                    stImgWrap.classList.remove('hidden');
-                } else {
-                    stImgEl.src = '';
-                    stImgWrap.classList.add('hidden');
-                }
+const stImgEl = document.getElementById('student-q-image');
+if (qObj.image) {
+    if (stImgEl) stImgEl.src = qObj.image;
+    if (stImgWrap) stImgWrap.classList.remove('hidden');
+} else {
+    if (stImgEl) stImgEl.removeAttribute('src');
+    if (stImgWrap) stImgWrap.classList.add('hidden');
+}
 
                 grid.classList.remove('hidden');
                 grid.className = 'grid grid-cols-1 sm:grid-cols-2 gap-3 animate-pop-in';
