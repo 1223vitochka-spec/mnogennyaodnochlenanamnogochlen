@@ -1702,6 +1702,8 @@
 
         // ЕКРАН УЧНЯ: завдання з'являється ТІЛЬКИ після виклику та натискання "Наступне завдання"
         function renderStudentUI(state) {
+            if (!state) return;
+
             // Якщо учень потрапив під відмову через заповнену команду
             const meInState = state.players && state.players[myPlayerId];
             if (meInState && meInState.rejectedFull) {
@@ -1714,27 +1716,29 @@
 
             const activeQuestions = getActiveQuestionsList(state);
             const myTeamCfg = getTeamCfg(myTeam, state);
-            const myTeamScore = myTeam === 'girls' ? state.girlsScore : state.boysScore;
-            const oppTeamScore = myTeam === 'girls' ? state.boysScore : state.girlsScore;
-            const myTeamTime = myTeam === 'girls' ? state.girlsTime : state.boysTime;
+            const myTeamScore = myTeam === 'girls' ? (state.girlsScore || 0) : (state.boysScore || 0);
+            const oppTeamScore = myTeam === 'girls' ? (state.boysScore || 0) : (state.girlsScore || 0);
+            const myTeamTime = myTeam === 'girls' ? (state.girlsTime || 0) : (state.boysTime || 0);
 
             document.getElementById('student-score-display').textContent = `${myTeamScore} : ${oppTeamScore}`;
             document.getElementById('student-timer-display').textContent = formatTime(myTeamTime);
-            const displayQNum = state.questionIndex >= 0 ? state.questionIndex + 1 : 0;
+            const qIdx = (typeof state.questionIndex === 'number') ? state.questionIndex : -1;
+            const displayQNum = qIdx >= 0 ? qIdx + 1 : 0;
             document.getElementById('student-q-counter').textContent = `${displayQNum} / ${activeQuestions.length}`;
 
-            document.getElementById('student-rope-assembly').style.transform = `translateX(${state.ropePosition * 4.5}%)`;
+            const ropePos = state.ropePosition || 0;
+            document.getElementById('student-rope-assembly').style.transform = `translateX(${ropePos * 4.5}%)`;
             const ropeStatus = document.getElementById('student-rope-status');
-            if (state.ropePosition === 0) ropeStatus.textContent = 'Канат по центру';
-            else if ((myTeam === 'girls' && state.ropePosition < 0) || (myTeam === 'boys' && state.ropePosition > 0)) {
-                ropeStatus.textContent = `🔥 Ваша команда тягне (+${Math.abs(state.ropePosition)})`;
+            if (ropePos === 0) ropeStatus.textContent = 'Канат по центру';
+            else if ((myTeam === 'girls' && ropePos < 0) || (myTeam === 'boys' && ropePos > 0)) {
+                ropeStatus.textContent = `🔥 Ваша команда тягне (+${Math.abs(ropePos)})`;
             } else {
-                ropeStatus.textContent = `⚠️ Суперники тягнуть (-${Math.abs(state.ropePosition)})`;
+                ropeStatus.textContent = `⚠️ Суперники тягнуть (-${Math.abs(ropePos)})`;
             }
 
             const isCalledDuelist = (state.activeGirlId === myPlayerId || state.activeBoyId === myPlayerId);
-            const isActiveRound = (state.status === 'active' && state.questionShown && state.questionIndex >= 0);
-            const isAnsweredRound = ((state.status === 'answered' || state.status === 'finished') && state.questionIndex >= 0);
+            const isActiveRound = (state.status === 'active' && qIdx >= 0);
+            const isAnsweredRound = ((state.status === 'answered' || state.status === 'finished') && qIdx >= 0);
             const showQuestionAndOptions = isActiveRound || isAnsweredRound;
 
             const turnBanner = document.getElementById('student-turn-banner');
@@ -1742,7 +1746,7 @@
             const feedbackBox = document.getElementById('student-round-feedback');
             const grid = document.getElementById('student-options-grid');
 
-            const callKey = `${state.questionIndex}_${state.status}_${state.activeGirlId}_${state.activeBoyId}`;
+            const callKey = `${qIdx}_${state.status}_${state.activeGirlId}_${state.activeBoyId}`;
             if (isCalledDuelist && (state.status === 'called' || state.status === 'active') && lastAnnouncedCallKey !== callKey) {
                 lastAnnouncedCallKey = callKey;
                 playCallChime();
@@ -1766,9 +1770,6 @@
                         ? `👀 Зараз відповідає: ${pairText}. Ти бачиш завдання, але кнопки доступні лише викликаним.`
                         : '👀 Раунд триває! Кнопки доступні лише викликаним учням.';
                 }
-            } else if (state.status === 'waiting') {
-                turnBanner.className = 'rounded-2xl p-4 text-center font-display font-extrabold text-sm sm:text-base shadow-sm border-2 bg-amber-50 border-amber-300 text-amber-800';
-                turnBanner.textContent = '⏳ Очікуємо, кого викличе вчитель...';
             } else if (state.status === 'called') {
                 if (isCalledDuelist) {
                     turnBanner.className = 'rounded-2xl p-4 text-center font-display font-black text-base sm:text-lg shadow-md border-2 bg-indigo-600 border-indigo-700 text-white';
@@ -1782,11 +1783,14 @@
             } else if (isAnsweredRound) {
                 turnBanner.className = 'rounded-2xl p-3.5 text-center font-display font-bold text-xs sm:text-sm border bg-slate-100 border-slate-200 text-slate-600';
                 turnBanner.textContent = 'Раунд завершено. Очікуємо виклику наступної пари та нового завдання...';
+            } else {
+                turnBanner.className = 'rounded-2xl p-4 text-center font-display font-extrabold text-sm sm:text-base shadow-sm border-2 bg-amber-50 border-amber-300 text-amber-800';
+                turnBanner.textContent = '⏳ Очікуємо, кого викличе вчитель...';
             }
 
             // 2. ВІДОБРАЖЕННЯ ЗАВДАННЯ І КНОПОК ДЛЯ ВСІХ УЧНІВ
-            if (showQuestionAndOptions) {
-                const qObj = activeQuestions[state.questionIndex];
+            if (showQuestionAndOptions && activeQuestions[qIdx]) {
+                const qObj = activeQuestions[qIdx];
                 const res = state.lastAnswerResult;
 
                 questionCard.classList.remove('hidden');
@@ -1811,7 +1815,7 @@
                 grid.innerHTML = '';
 
                 const letters = ['А', 'Б', 'В', 'Г'];
-                const options = state.shuffledOptions || qObj.options;
+                const options = state.shuffledOptions || qObj.options || [];
 
                 options.forEach((opt, idx) => {
                     const btn = document.createElement('button');
@@ -1823,16 +1827,13 @@
 
                     if (isActiveRound) {
                         if (isCalledDuelist) {
-                            // Активні кнопки для викликаних учнів
                             btnStyle = `bg-white ${myTeamCfg.theme.hoverBtn} text-slate-800 shadow-md cursor-pointer`;
                             canClick = true;
                         } else {
-                            // Видимі, але заблоковані кнопки для інших учнів
                             btnStyle = 'bg-slate-100 border-slate-200 text-slate-500 opacity-75 cursor-not-allowed';
                             btn.disabled = true;
                         }
                     } else if (isAnsweredRound) {
-                        // Після відповіді кнопки заблоковані для всіх, але підсвічуються результати
                         btn.disabled = true;
                         const isCorrectOpt = (opt === qObj.correct);
                         const isChosenOpt = (res && opt === res.chosenOption);
