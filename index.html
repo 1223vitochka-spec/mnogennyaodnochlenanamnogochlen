@@ -1702,6 +1702,18 @@
 
         // ЕКРАН УЧНЯ: завдання з'являється ТІЛЬКИ після виклику та натискання "Наступне завдання"
         function renderStudentUI(state) {
+            // Якщо учень потрапив під відмову через заповнену команду
+            const meInState = state.players && state.players[myPlayerId];
+            if (meInState && meInState.rejectedFull) {
+                backToLobby();
+                const errEl = document.getElementById('join-error-msg');
+                errEl.textContent = 'Ця команда уже сформована, приєднуйся до іншої';
+                errEl.classList.remove('hidden');
+                return;
+            }
+
+            const activeQuestions = getActiveQuestionsList(state);
+            const myTeamCfg = getTeamCfg(myTeam, state);
             const myTeamScore = myTeam === 'girls' ? state.girlsScore : state.boysScore;
             const oppTeamScore = myTeam === 'girls' ? state.boysScore : state.girlsScore;
             const myTeamTime = myTeam === 'girls' ? state.girlsTime : state.boysTime;
@@ -1709,7 +1721,7 @@
             document.getElementById('student-score-display').textContent = `${myTeamScore} : ${oppTeamScore}`;
             document.getElementById('student-timer-display').textContent = formatTime(myTeamTime);
             const displayQNum = state.questionIndex >= 0 ? state.questionIndex + 1 : 0;
-            document.getElementById('student-q-counter').textContent = `${displayQNum} / ${QUESTIONS_BANK.length}`;
+            document.getElementById('student-q-counter').textContent = `${displayQNum} / ${activeQuestions.length}`;
 
             document.getElementById('student-rope-assembly').style.transform = `translateX(${state.ropePosition * 4.5}%)`;
             const ropeStatus = document.getElementById('student-rope-status');
@@ -1721,7 +1733,9 @@
             }
 
             const isCalledDuelist = (state.activeGirlId === myPlayerId || state.activeBoyId === myPlayerId);
-            const canSeeQuestion = (state.status === 'active') && state.questionShown && isCalledDuelist && state.questionIndex >= 0;
+            const isActiveRound = (state.status === 'active' && state.questionShown && state.questionIndex >= 0);
+            const isAnsweredRound = ((state.status === 'answered' || state.status === 'finished') && state.questionIndex >= 0);
+            const showQuestionAndOptions = isActiveRound || isAnsweredRound;
 
             const turnBanner = document.getElementById('student-turn-banner');
             const questionCard = document.getElementById('student-question-card');
@@ -1741,52 +1755,18 @@
 
             feedbackBox.classList.add('hidden');
 
-            if (canSeeQuestion) {
-                const qObj = QUESTIONS_BANK[state.questionIndex];
-                turnBanner.className = 'rounded-2xl p-3.5 text-center font-display font-black text-base sm:text-lg shadow-md border-2 bg-emerald-500 border-emerald-600 text-white animate-pop-in';
-                turnBanner.textContent = '🔥 ТЕБЕ ВИКЛИКАНО! Обирай правильну відповідь!';
-
-                questionCard.classList.remove('hidden');
-                document.getElementById('student-q-text').innerHTML = qObj.q;
-
-                grid.classList.remove('hidden');
-                grid.className = 'grid grid-cols-1 sm:grid-cols-2 gap-3 animate-pop-in';
-                grid.innerHTML = '';
-
-                const letters = ['А', 'Б', 'В', 'Г'];
-                const options = state.shuffledOptions || qObj.options;
-
-                options.forEach((opt, idx) => {
-                    const btn = document.createElement('button');
-                    btn.type = 'button';
-                    const btnStyle = myTeam === 'girls'
-                        ? 'bg-white hover:bg-pink-100 border-pink-400 text-slate-800 shadow-md cursor-pointer'
-                        : 'bg-white hover:bg-sky-100 border-sky-400 text-slate-800 shadow-md cursor-pointer';
-
-                    btn.className = `game-btn p-4 rounded-2xl border-2 font-display font-extrabold text-base sm:text-xl flex items-center gap-3 text-left ${btnStyle}`;
-                    btn.innerHTML = `
-                        <span class="w-8 h-8 rounded-xl bg-black/5 flex items-center justify-center text-sm shrink-0">${letters[idx]}</span>
-                        <span>${opt}</span>
-                    `;
-                    btn.onclick = () => {
-                        sendPlayerAction({
-                            type: 'ANSWER',
-                            playerId: myPlayerId,
-                            name: myPlayerName,
-                            team: myTeam,
-                            chosenOption: opt
-                        });
-                    };
-                    grid.appendChild(btn);
-                });
-                return;
-            }
-
-            questionCard.classList.add('hidden');
-            grid.classList.add('hidden');
-            grid.innerHTML = '';
-
-            if (state.status === 'waiting') {
+            // 1. ВЕРХНІЙ БАНЕР СТАТУСУ
+            if (isActiveRound) {
+                if (isCalledDuelist) {
+                    turnBanner.className = 'rounded-2xl p-3.5 text-center font-display font-black text-base sm:text-lg shadow-md border-2 bg-emerald-500 border-emerald-600 text-white animate-pop-in';
+                    turnBanner.textContent = '🔥 ТЕБЕ ВИКЛИКАНО! Обирай правильну відповідь!';
+                } else {
+                    turnBanner.className = 'rounded-2xl p-3.5 text-center font-display font-bold text-sm sm:text-base shadow-sm border-2 bg-indigo-50 border-indigo-300 text-indigo-800';
+                    turnBanner.textContent = pairText
+                        ? `👀 Зараз відповідає: ${pairText}. Ти бачиш завдання, але кнопки доступні лише викликаним.`
+                        : '👀 Раунд триває! Кнопки доступні лише викликаним учням.';
+                }
+            } else if (state.status === 'waiting') {
                 turnBanner.className = 'rounded-2xl p-4 text-center font-display font-extrabold text-sm sm:text-base shadow-sm border-2 bg-amber-50 border-amber-300 text-amber-800';
                 turnBanner.textContent = '⏳ Очікуємо, кого викличе вчитель...';
             } else if (state.status === 'called') {
@@ -1799,29 +1779,114 @@
                         ? `🔔 Вчитель викликав: ${pairText}. Очікуємо наступного завдання...`
                         : '🔔 Вчитель готує наступний виклик...';
                 }
-            } else if (state.status === 'active') {
-                turnBanner.className = 'rounded-2xl p-4 text-center font-display font-bold text-sm sm:text-base shadow-sm border-2 bg-slate-100 border-slate-300 text-slate-600';
-                turnBanner.textContent = pairText
-                    ? `🔒 Зараз відповідає: ${pairText}. Завдання видно лише викликаним учням.`
-                    : '🔒 Раунд триває. Очікуй наступного виклику!';
-            } else if (state.status === 'answered' || state.status === 'finished') {
+            } else if (isAnsweredRound) {
                 turnBanner.className = 'rounded-2xl p-3.5 text-center font-display font-bold text-xs sm:text-sm border bg-slate-100 border-slate-200 text-slate-600';
                 turnBanner.textContent = 'Раунд завершено. Очікуємо виклику наступної пари та нового завдання...';
+            }
 
-                if (state.lastAnswerResult) {
-                    const res = state.lastAnswerResult;
+            // 2. ВІДОБРАЖЕННЯ ЗАВДАННЯ І КНОПОК ДЛЯ ВСІХ УЧНІВ
+            if (showQuestionAndOptions) {
+                const qObj = activeQuestions[state.questionIndex];
+                const res = state.lastAnswerResult;
+
+                questionCard.classList.remove('hidden');
+                const promptLabel = document.getElementById('student-prompt-label');
+                if (promptLabel && state.topic) {
+                    promptLabel.textContent = `${state.topic}:`;
+                }
+                document.getElementById('student-q-text').innerHTML = qObj.q || '';
+
+                const stImgWrap = document.getElementById('student-q-image-wrap');
+                const stImgEl = document.getElementById('student-q-image');
+                if (qObj.image) {
+                    stImgEl.src = qObj.image;
+                    stImgWrap.classList.remove('hidden');
+                } else {
+                    stImgEl.src = '';
+                    stImgWrap.classList.add('hidden');
+                }
+
+                grid.classList.remove('hidden');
+                grid.className = 'grid grid-cols-1 sm:grid-cols-2 gap-3 animate-pop-in';
+                grid.innerHTML = '';
+
+                const letters = ['А', 'Б', 'В', 'Г'];
+                const options = state.shuffledOptions || qObj.options;
+
+                options.forEach((opt, idx) => {
+                    const btn = document.createElement('button');
+                    btn.type = 'button';
+
+                    let btnStyle = '';
+                    let badgeHtml = '';
+                    let canClick = false;
+
+                    if (isActiveRound) {
+                        if (isCalledDuelist) {
+                            // Активні кнопки для викликаних учнів
+                            btnStyle = `bg-white ${myTeamCfg.theme.hoverBtn} text-slate-800 shadow-md cursor-pointer`;
+                            canClick = true;
+                        } else {
+                            // Видимі, але заблоковані кнопки для інших учнів
+                            btnStyle = 'bg-slate-100 border-slate-200 text-slate-500 opacity-75 cursor-not-allowed';
+                            btn.disabled = true;
+                        }
+                    } else if (isAnsweredRound) {
+                        // Після відповіді кнопки заблоковані для всіх, але підсвічуються результати
+                        btn.disabled = true;
+                        const isCorrectOpt = (opt === qObj.correct);
+                        const isChosenOpt = (res && opt === res.chosenOption);
+
+                        if (isCorrectOpt) {
+                            btnStyle = 'bg-emerald-500 border-emerald-600 text-white shadow-md cursor-default';
+                            badgeHtml = isChosenOpt
+                                ? `<span class="ml-auto text-[11px] bg-white/25 px-2 py-0.5 rounded-full font-black shrink-0">✓ Обрано (${res.playerName})</span>`
+                                : `<span class="ml-auto text-[11px] bg-white/25 px-2 py-0.5 rounded-full font-black shrink-0">✓ Правильна</span>`;
+                        } else if (isChosenOpt && !res.isCorrect) {
+                            btnStyle = 'bg-rose-500 border-rose-600 text-white shadow-md cursor-default';
+                            badgeHtml = `<span class="ml-auto text-[11px] bg-white/25 px-2 py-0.5 rounded-full font-black shrink-0">✗ Обрав(ла) ${res.playerName}</span>`;
+                        } else {
+                            btnStyle = 'bg-white/60 border-slate-200 text-slate-400 opacity-70 cursor-default';
+                        }
+                    }
+
+                    btn.className = `game-btn p-4 rounded-2xl border-2 font-display font-extrabold text-base sm:text-xl flex items-center gap-3 text-left leading-normal ${btnStyle}`;
+                    btn.innerHTML = `
+                        <span class="w-8 h-8 rounded-xl bg-black/5 flex items-center justify-center text-sm shrink-0">${letters[idx]}</span>
+                        <span class="flex-1">${opt}</span>
+                        ${badgeHtml}
+                    `;
+
+                    if (canClick) {
+                        btn.onclick = () => {
+                            sendPlayerAction({
+                                type: 'ANSWER',
+                                playerId: myPlayerId,
+                                name: myPlayerName,
+                                team: myTeam,
+                                chosenOption: opt
+                            });
+                        };
+                    }
+                    grid.appendChild(btn);
+                });
+
+                // 3. БЛОК РЕЗУЛЬТАТУ ПІД ЗАВДАННЯМ (ВИДНО УСІМ УЧНЯМ)
+                if (isAnsweredRound && res) {
+                    const ansTeamCfg = getTeamCfg(res.team, state);
                     feedbackBox.classList.remove('hidden');
-                    if (res.isCorrect && res.team === myTeam) {
+                    if (res.isCorrect) {
                         feedbackBox.className = 'mt-3 rounded-2xl p-3.5 text-center font-bold text-sm sm:text-base shadow-sm border-2 bg-emerald-100 border-emerald-400 text-emerald-900 animate-pop-in';
-                        feedbackBox.innerHTML = `🎉 Твоя команда здобула <strong>+1 бал</strong>! Правильна відповідь: <strong>${res.correctOption}</strong>`;
-                    } else if (res.isCorrect && res.team !== myTeam) {
-                        feedbackBox.className = 'mt-3 rounded-2xl p-3.5 text-center font-bold text-sm sm:text-base shadow-sm border-2 bg-amber-100 border-amber-400 text-amber-900 animate-pop-in';
-                        feedbackBox.innerHTML = `⚡ Суперники відповіли правильно. Правильна відповідь: <strong>${res.correctOption}</strong>`;
+                        feedbackBox.innerHTML = `✅ <strong>${res.playerName}</strong> (${ansTeamCfg.avatar} ${ansTeamCfg.name}) обрав(ла): <strong>${res.chosenOption}</strong> — <strong>ПРАВИЛЬНО! (+1 бал)</strong>`;
                     } else {
                         feedbackBox.className = 'mt-3 rounded-2xl p-3.5 text-center font-bold text-sm sm:text-base shadow-sm border-2 bg-rose-100 border-rose-400 text-rose-900 animate-pop-in';
-                        feedbackBox.innerHTML = `❌ Допущено помилку! Правильна відповідь: <strong>${res.correctOption}</strong>`;
+                        feedbackBox.innerHTML = `❌ <strong>${res.playerName}</strong> (${ansTeamCfg.avatar} ${ansTeamCfg.name}) обрав(ла): <strong>${res.chosenOption}</strong> — <strong>НЕПРАВИЛЬНО!</strong><br>Правильна відповідь: <strong>${res.correctOption}</strong>`;
                     }
                 }
+            } else {
+                questionCard.classList.add('hidden');
+                grid.classList.add('hidden');
+                grid.innerHTML = '';
             }
         }
 
