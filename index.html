@@ -1525,7 +1525,15 @@
             const logs = addLogEntry(roomState, 'info', `📋 Посилання для учнів (кімната #${myRoomCode}) скопійовано в буфер обміну!`);
             pushRoomState({ ...roomState, logs });
         }
-
+function getActiveQuestionsList(state) {
+    if (state && Array.isArray(state.questions) && state.questions.length > 0) {
+        return state.questions;
+    }
+    if (typeof customQuestions !== 'undefined' && Array.isArray(customQuestions) && customQuestions.length > 0) {
+        return customQuestions;
+    }
+    return typeof QUESTIONS_BANK !== 'undefined' ? QUESTIONS_BANK : [];
+}
         // Оновлення інтерфейсу
         function handleRoomStateUpdated(state) {
             if (myRole === 'host') {
